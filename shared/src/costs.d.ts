@@ -21,6 +21,13 @@ export interface RecipeIngredient {
   unit: Unit;
 }
 
+// Cantidad de una preparación ya elaborada utilizada en otra receta.
+export interface RecipeComponent {
+  recipeId: string;
+  quantity: number;
+  unit: Unit;
+}
+
 // Datos editables: el rendimiento describe lo que produce una tanda.
 export interface RecipeInput {
   name: string;
@@ -30,6 +37,7 @@ export interface RecipeInput {
   gasOvenMinutes: number | null;
   electricMixerMinutes: number | null;
   ingredients: readonly RecipeIngredient[];
+  subrecipes?: readonly RecipeComponent[];
 }
 
 // Receta persistida; sus costos se calculan con el catálogo vigente.
@@ -56,6 +64,10 @@ export interface CostSettings {
 
 // Desglose conocido de producción; null distingue un costo pendiente de un costo cero.
 export interface ProductionCost extends RecipeIngredientsCost {
+  subrecipeItems: (RecipeComponent & { name: string; cost: number })[];
+  subrecipesSubtotal: number;
+  // Trabajo de esta receta más el trabajo proporcional de sus preparaciones.
+  totalLaborCost: number | null;
   laborCost: number | null;
   gasCost: number | null;
   electricityCost: number | null;

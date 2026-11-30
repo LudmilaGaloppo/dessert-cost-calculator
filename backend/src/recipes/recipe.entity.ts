@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { RecipeInput, RecipeIngredient, Unit } from '@dessert-cost/shared';
+import type { RecipeInput, RecipeIngredient, RecipeComponent, Unit } from '@dessert-cost/shared';
 import { UNITS } from '../common/units.js';
 
 /** Conserva el ingrediente embebido sin crear un identificador adicional. */
@@ -13,6 +13,17 @@ export class RecipeIngredientEntity implements RecipeIngredient {
   unit!: Unit;
 }
 const RecipeIngredientSchema = SchemaFactory.createForClass(RecipeIngredientEntity);
+
+@Schema({ _id: false })
+export class RecipeComponentEntity implements RecipeComponent {
+  @Prop({ type: String, required: true })
+  recipeId!: string;
+  @Prop({ type: Number, required: true, validate: (value: number) => Number.isFinite(value) && value > 0 })
+  quantity!: number;
+  @Prop({ type: String, required: true, enum: UNITS })
+  unit!: Unit;
+}
+const RecipeComponentSchema = SchemaFactory.createForClass(RecipeComponentEntity);
 
 /** Acepta un tiempo pendiente o un valor finito no negativo. */
 function isNullableTime(value: number | null): boolean { return value === null || (Number.isFinite(value) && value >= 0); }
@@ -34,5 +45,7 @@ export class Recipe implements RecipeInput {
   electricMixerMinutes!: number | null;
   @Prop({ type: [RecipeIngredientSchema], required: true })
   ingredients!: RecipeIngredientEntity[];
+  @Prop({ type: [RecipeComponentSchema], default: [] })
+  subrecipes!: RecipeComponentEntity[];
 }
 export const RecipeSchema = SchemaFactory.createForClass(Recipe);

@@ -91,6 +91,18 @@ test('MongoDB local persiste insumos, permite releerlos desde otra conexión y a
   const updatedRecipeResponse = await fetch(`${recipesUrl}/${recipe.id}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipeInput, yieldQuantity: 15 }) });
   assert.equal(updatedRecipeResponse.status, 200);
   assert.equal(((await updatedRecipeResponse.json()) as { recipe: Recipe }).recipe.yieldQuantity, 15);
+  const composedInput = { ...recipeInput, name: 'Preparación compuesta', ingredients: [], subrecipes: [{ recipeId: recipe.id, quantity: 2, unit: 'unit' }] };
+  const composedResponse = await fetch(recipesUrl, { method: 'POST', headers, body: JSON.stringify(composedInput) });
+  assert.equal(composedResponse.status, 201);
+  const { recipe: composed } = await composedResponse.json() as { recipe: Recipe };
+  assert.deepEqual(composed.subrecipes, composedInput.subrecipes);
+  const storedComposed = await connection.collection('recipes').findOne({ name: composedInput.name });
+  assert.ok(storedComposed);
+  assert.deepEqual(storedComposed.subrecipes, composedInput.subrecipes);
+  const reread = (await (await fetch(recipesUrl)).json() as { recipes: Recipe[] }).recipes.find((item) => item.id === composed.id);
+  assert.deepEqual(reread, composed);
+  assert.equal((await fetch(`${recipesUrl}/${recipe.id}`, { method: 'DELETE' })).status, 409);
+  assert.equal((await fetch(`${recipesUrl}/${composed.id}`, { method: 'DELETE' })).status, 204);
   assert.equal((await fetch(`${url}/${supply.id}`, { method: 'DELETE' })).status, 409);
   assert.equal((await fetch(`${recipesUrl}/${recipe.id}`, { method: 'DELETE' })).status, 204);
   assert.deepEqual((await (await fetch(recipesUrl)).json() as { recipes: Recipe[] }).recipes, []);

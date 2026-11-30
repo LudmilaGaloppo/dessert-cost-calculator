@@ -4,7 +4,7 @@
 // ingredient.supplyId referencia supply.id; el precio se obtiene del insumo.
 // Ejemplo y explicación: ../../../docs/04-calculo-de-receta.md
 
-import type { Unit, Supply, RecipeIngredient, RecipeIngredientsCost, RecipeInput, CostSettings, ProductionCost, Packaging, SaleQuoteCost, StickerSettings, PricingBasis, SaleProfit } from '@dessert-cost/shared';
+import type { Unit, Supply, Recipe, RecipeIngredient, RecipeIngredientsCost, RecipeInput, CostSettings, ProductionCost, Packaging, SaleQuoteCost, StickerSettings, PricingBasis, SaleProfit } from '@dessert-cost/shared';
 
 interface UnitDefinition {
   dimension: 'mass' | 'volume' | 'count';
@@ -115,8 +115,63 @@ function calculateDailyProration(minutes: number | null, dailyAverage: number | 
   return cost;
 }
 
-/** Suma ingredientes, trabajo y energía conocidos, e informa entradas pendientes sin asumir cero. */
-export function calculateProductionCost(recipe: RecipeInput, supplies: readonly Supply[], settings: CostSettings): ProductionCost {
+/** Revisa referencias, unidades y ciclos usando la edición actual en lugar de su versión guardada. */
+export function validateRecipeSubrecipes(recipe: RecipeInput & { id?: string }, recipes: readonly Recipe[] = []): void {
+  const catalog = new Map<string, RecipeInput>(recipes.map((item) => [item.id, item]));
+  if (recipe.id) catalog.set(recipe.id, recipe);
+  const visiting = new Set<RecipeInput>();
+  const checked = new Set<RecipeInput>();
+  function visit(current: RecipeInput): void {
+    if (visiting.has(current)) throw new Error(`Las recetas no pueden formar un ciclo: ${current.name}.`);
+    if (checked.has(current)) return;
+    visiting.add(current);
+    for (const component of current.subrecipes ?? []) {
+      const child = catalog.get(component.recipeId);
+      if (!child) throw new Error('Elegí una receta guardada para cada preparación.');
+      requireNumber(component.quantity, 'La cantidad de preparación', true);
+      requireNumber(child.yieldQuantity, 'El rendimiento de la preparación', true);
+      convertQuantity(component.quantity, component.unit, child.yieldUnit);
+      visit(child);
+    }
+    visiting.delete(current);
+    checked.add(current);
+  }
+  visit(recipe);
+}
+
+/** Suma cada preparación una sola vez por cantidad usada y conserva sus costos pendientes. */
+export function calculateProductionCost(recipe: RecipeInput & { id?: string }, supplies: readonly Supply[], settings: CostSettings, recipes: readonly Recipe[] = []): ProductionCost {
+  validateRecipeSubrecipes(recipe, recipes);
+  const catalog = new Map<string, RecipeInput>(recipes.map((item) => [item.id, item]));
+  if (recipe.id) catalog.set(recipe.id, recipe);
+  const cache = new Map<RecipeInput, ProductionCost>();
+  function calculate(current: RecipeInput): ProductionCost {
+    const cached = cache.get(current);
+    if (cached) return cached;
+    const cost = calculateOwnProductionCost(current, supplies, settings);
+    for (const component of current.subrecipes ?? []) {
+      const child = catalog.get(component.recipeId)!;
+      const childCost = calculate(child);
+      const fraction = convertQuantity(component.quantity, component.unit, child.yieldUnit) / child.yieldQuantity;
+      const usedCost = childCost.productionSubtotal * fraction;
+      requireNumber(usedCost, 'El costo de la preparación');
+      cost.subrecipeItems.push({ ...component, name: child.name, cost: usedCost });
+      cost.subrecipesSubtotal += usedCost;
+      cost.productionSubtotal += usedCost;
+      cost.totalLaborCost = cost.totalLaborCost === null || childCost.totalLaborCost === null ? null : cost.totalLaborCost + childCost.totalLaborCost * fraction;
+      cost.missingInputs.push(...childCost.missingInputs.map((label) => `${child.name}: ${label}`));
+    }
+    requireNumber(cost.productionSubtotal, 'El costo total de producción');
+    if (cost.totalLaborCost !== null) requireNumber(cost.totalLaborCost, 'El trabajo total');
+    cost.missingInputs = [...new Set(cost.missingInputs)];
+    cache.set(current, cost);
+    return cost;
+  }
+  return calculate(recipe);
+}
+
+/** Costos exclusivos de esta receta; las preparaciones se agregan por separado. */
+function calculateOwnProductionCost(recipe: RecipeInput, supplies: readonly Supply[], settings: CostSettings): ProductionCost {
   const ingredientCost = calculateRecipeIngredients(recipe, supplies);
   if (!settings || typeof settings !== 'object') throw new TypeError('La configuración de costos es obligatoria.');
   const missingInputs: string[] = [];
@@ -138,6 +193,9 @@ export function calculateProductionCost(recipe: RecipeInput, supplies: readonly 
   const energyCost = (gasCost ?? 0) + (electricityCost ?? 0);
   return {
     ...ingredientCost,
+    subrecipeItems: [],
+    subrecipesSubtotal: 0,
+    totalLaborCost: laborCost,
     laborCost,
     gasCost,
     electricityCost,
@@ -165,7 +223,7 @@ export function calculateSaleQuoteCost(recipe: RecipeInput, production: Producti
   const packageCount = packaging.kind === 'individual' ? requestedUnits : 1;
   const unitProductionCost = production.productionSubtotal / recipe.yieldQuantity;
   const productsCost = unitProductionCost * requestedUnits;
-  const laborCost = production.laborCost === null ? null : production.laborCost / recipe.yieldQuantity * requestedUnits;
+  const laborCost = production.totalLaborCost === null ? null : production.totalLaborCost / recipe.yieldQuantity * requestedUnits;
   if (laborCost !== null) requireNumber(laborCost, 'La remuneración por trabajo propio');
   const unitPackagingCost = packaging.purchasePrice / packaging.purchaseQuantity;
   const containersCost = unitPackagingCost * packageCount;

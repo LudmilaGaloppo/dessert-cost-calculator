@@ -20,6 +20,7 @@ export function createMemoryModel<T extends object>(firstId: string) {
   function matches(document: Stored, filter: Record<string, unknown>): boolean {
     return Object.entries(filter).every(([key, value]) => {
       if (key === 'ingredients.supplyId') return (document as unknown as { ingredients: { supplyId: string }[] }).ingredients.some((item) => item.supplyId === value);
+      if (key === 'subrecipes.recipeId') return (document as unknown as { subrecipes?: { recipeId: string }[] }).subrecipes?.some((item) => item.recipeId === value) ?? false;
       return (document as Record<string, unknown>)[key] === value;
     });
   }

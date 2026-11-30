@@ -7,7 +7,10 @@ async function mockApi(page: Page) {
     { id: 'flour', name: 'Harina 0000', purchaseQuantity: 2.5, purchaseUnit: 'kg', purchasePrice: 6000 },
     { id: 'sugar', name: 'Azúcar', purchaseQuantity: 1, purchaseUnit: 'kg', purchasePrice: 2000 },
   ];
-  let recipes: Recipe[] = [{ id: 'cookies', name: 'Cookies con chocolate', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 375, unit: 'g' }] }];
+  let recipes: Recipe[] = [
+    { id: 'cookies', name: 'Cookies con chocolate', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 375, unit: 'g' }] },
+    { id: 'paste', name: 'Pasta de pistacho', yieldQuantity: 400, yieldUnit: 'g', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 100, unit: 'g' }] },
+  ];
   let packaging: Packaging[] = [
     { id: 'bag', name: 'Bolsa individual', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1700, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 1 },
     { id: 'box', name: 'Caja con visor', kind: 'box', purchaseQuantity: 4, purchasePrice: 4800, capacity: 12, capacityUnit: 'unit', stickersPerPackage: 1 },
@@ -172,6 +175,35 @@ test('guarda una receta nueva con insumos elegidos en el combobox', async ({ pag
   await expect(form.locator('.record-details')).toContainText('Cookies nuevas');
   await expect(form.locator('.record-details').getByText('Pendiente', { exact: true })).toHaveCount(3);
   await expect(form.locator('.ingredient-list')).toContainText('Harina 0000');
+});
+
+test('agrega una preparación, conserva cantidades y lleva su trabajo a la simulación de venta', async ({ page }, testInfo) => {
+  await page.getByRole('button', { name: 'Recetas', exact: true }).click();
+  await selectOption(page, 'saved-recipe', 'Cookies');
+  const form = page.getByRole('form', { name: 'Editar receta', exact: true });
+  await form.getByRole('button', { name: 'Editar', exact: true }).click();
+  await form.getByRole('button', { name: 'Agregar preparación', exact: true }).click();
+  await selectOption(page, 'subrecipe-0', 'Pasta');
+  await expect(form.getByLabel('Unidad de preparación')).toHaveValue('g');
+  await form.getByRole('textbox', { name: 'Cantidad de preparación', exact: true }).fill('100');
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(form.locator('.ingredient-list')).toContainText(['Harina 0000', 'Pasta de pistacho']);
+  await expect(page.locator('.result-amount')).toHaveText(/17.210,00/);
+  await expect(page.locator('.result-subrecipes')).toContainText('1.310,00');
+  await expectNoOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('subrecetas-final.png'), fullPage: true });
+  await form.getByRole('button', { name: 'Editar', exact: true }).click();
+  await expect(form.getByRole('textbox', { name: 'Cantidad de preparación', exact: true })).toHaveValue('100');
+  await form.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await page.getByRole('button', { name: 'Packaging', exact: true }).click();
+  await selectOption(page, 'quote-recipe', 'Cookies');
+  await selectOption(page, 'quote-packaging', 'Bolsa');
+  await page.getByRole('textbox', { name: '3. Cantidad de cookies' }).fill('12');
+  await page.getByRole('button', { name: 'Calcular costo de la venta' }).click();
+  await page.getByRole('textbox', { name: 'Precio manual por toda la cotización (ARS)' }).fill('30000');
+  await page.getByRole('button', { name: 'Calcular ganancia', exact: true }).click();
+  const manual = page.getByRole('form', { name: 'Evaluar precio manual' });
+  await expect(manual).toContainText('16.250,00');
 });
 
 test('separa la administración del recorrido de venta y conserva la ganancia con trabajo propio', async ({ page }, testInfo) => {

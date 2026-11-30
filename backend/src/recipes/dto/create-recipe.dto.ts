@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
-import type { RecipeInput, RecipeIngredient, Unit } from '@dessert-cost/shared';
+import { ArrayMaxSize, IsArray, IsIn, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import type { RecipeInput, RecipeIngredient, RecipeComponent, Unit } from '@dessert-cost/shared';
 import { trimText } from '../../common/validation.js';
 import { UNITS } from '../../common/units.js';
 
@@ -8,6 +8,17 @@ import { UNITS } from '../../common/units.js';
 export class RecipeIngredientDto implements RecipeIngredient {
   @IsMongoId()
   supplyId!: string;
+
+  @IsNumber({ allowNaN: false, allowInfinity: false }) @IsPositive()
+  quantity!: number;
+
+  @IsIn(UNITS)
+  unit!: Unit;
+}
+
+export class RecipeComponentDto implements RecipeComponent {
+  @IsMongoId()
+  recipeId!: string;
 
   @IsNumber({ allowNaN: false, allowInfinity: false }) @IsPositive()
   quantity!: number;
@@ -37,7 +48,12 @@ export class CreateRecipeDto implements RecipeInput {
   @IsOptional() @IsNumber({ allowNaN: false, allowInfinity: false }) @Min(0)
   electricMixerMinutes: number | null = null;
 
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
+  @IsArray() @ArrayMaxSize(100)
   @ValidateNested({ each: true }) @Type(() => RecipeIngredientDto)
   ingredients!: RecipeIngredientDto[];
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsArray() @ArrayMaxSize(100)
+  @ValidateNested({ each: true }) @Type(() => RecipeComponentDto)
+  subrecipes?: RecipeComponentDto[];
 }
