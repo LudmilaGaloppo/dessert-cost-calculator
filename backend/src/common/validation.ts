@@ -5,7 +5,7 @@ import type { ValidationError } from 'class-validator';
 const fieldLabels: Record<string, string> = {
   name: 'El nombre', purchaseQuantity: 'La cantidad comprada', purchasePrice: 'El precio de compra', purchaseUnit: 'La unidad de compra',
   yieldQuantity: 'El rendimiento', yieldUnit: 'La unidad de rendimiento', workingHours: 'Las horas de trabajo',
-  gasOvenMinutes: 'Los minutos de horno', electricMixerMinutes: 'Los minutos de batidora',
+  gasOvenMinutes: 'Los minutos de horno', electricMixerMinutes: 'Los minutos de batidora/mixer',
   ingredients: 'La lista de ingredientes', supplyId: 'El identificador del insumo', quantity: 'La cantidad utilizada', unit: 'La unidad de uso',
   kind: 'El tipo de envase', capacity: 'La capacidad', capacityUnit: 'La unidad de capacidad', stickersPerPackage: 'Los stickers por envase',
   hourlyRate: 'La tarifa por hora', gasDailyAverage: 'El promedio diario de gas', electricityDailyAverage: 'El promedio diario de electricidad', id: 'El identificador',

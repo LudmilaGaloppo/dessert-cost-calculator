@@ -39,9 +39,9 @@ export function recipeInputFromForm(values: RecipeFormValues, supplies: readonly
   const workingHours = values.workingHours.trim() === '' ? null : parseDecimal(values.workingHours, 'las horas de trabajo');
   if (workingHours !== null && workingHours < 0) throw new Error('Las horas de trabajo no pueden ser negativas.');
   const gasOvenMinutes = values.gasOvenMinutes.trim() === '' ? null : parseDecimal(values.gasOvenMinutes, 'los minutos de horno');
-  const electricMixerMinutes = values.electricMixerMinutes.trim() === '' ? null : parseDecimal(values.electricMixerMinutes, 'los minutos de batidora');
+  const electricMixerMinutes = values.electricMixerMinutes.trim() === '' ? null : parseDecimal(values.electricMixerMinutes, 'los minutos de batidora/mixer');
   if (gasOvenMinutes !== null && gasOvenMinutes < 0) throw new Error('Los minutos de horno no pueden ser negativos.');
-  if (electricMixerMinutes !== null && electricMixerMinutes < 0) throw new Error('Los minutos de batidora no pueden ser negativos.');
+  if (electricMixerMinutes !== null && electricMixerMinutes < 0) throw new Error('Los minutos de batidora/mixer no pueden ser negativos.');
   const subrecipes = (values.subrecipes ?? []).map((item, index) => {
     const quantity = parseDecimal(item.quantity, `la cantidad de la preparación ${index + 1}`);
     if (quantity <= 0) throw new Error('La cantidad de preparación debe ser mayor que cero.');

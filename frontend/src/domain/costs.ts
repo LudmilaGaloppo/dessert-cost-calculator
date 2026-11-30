@@ -189,7 +189,7 @@ function calculateOwnProductionCost(recipe: RecipeInput, supplies: readonly Supp
     requireNumber(laborCost, 'El costo de mano de obra');
   }
   const gasCost = calculateDailyProration(recipe.gasOvenMinutes, settings.gasDailyAverage, 'minutos de horno', 'promedio diario de gas', missingInputs);
-  const electricityCost = calculateDailyProration(recipe.electricMixerMinutes, settings.electricityDailyAverage, 'minutos de batidora', 'promedio diario de electricidad', missingInputs);
+  const electricityCost = calculateDailyProration(recipe.electricMixerMinutes, settings.electricityDailyAverage, 'minutos de batidora/mixer', 'promedio diario de electricidad', missingInputs);
   const energyCost = (gasCost ?? 0) + (electricityCost ?? 0);
   return {
     ...ingredientCost,
