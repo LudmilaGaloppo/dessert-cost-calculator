@@ -168,7 +168,7 @@ export default function PackagingCalculator() {
       if (!recipe) throw new Error('Elegí una receta guardada.');
       if (!selected) throw new Error('Elegí un envase guardado.');
       const requestedUnits = parseDecimal(values.requestedUnits, 'la cantidad de cookies');
-      const production = calculateProductionCost(recipe, currentSupplies, currentSettings);
+      const production = calculateProductionCost(recipe, currentSupplies, currentSettings, currentRecipes);
       const cost = calculateSaleQuoteCost(recipe, production, selected, currentStickers, requestedUnits);
       setPackaging(currentPackaging); setRecipes(currentRecipes); setSupplies(currentSupplies); setSettings(currentSettings); setStickers(currentStickers);
       setResult({ cost, recipeName: recipe.name, packagingName: selected.name });

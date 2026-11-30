@@ -38,6 +38,7 @@ export default function RecipeEditor() {
   const energyForm = useForm<{ gasDailyAverage: string; electricityDailyAverage: string }>({ defaultValues: { gasDailyAverage: '', electricityDailyAverage: '' } });
   // useFieldArray mantiene un ID estable por fila aunque se agreguen o quiten ingredientes.
   const { fields, append, remove } = useFieldArray({ control, name: 'ingredients' });
+  const { fields: subrecipeFields, append: appendSubrecipe, remove: removeSubrecipe } = useFieldArray({ control, name: 'subrecipes' });
   const [supplies, setSupplies] = useState<Supply[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [selectedId, setSelectedId] = useState('');
@@ -155,13 +156,13 @@ export default function RecipeEditor() {
     if (requestInProgress.current) return;
     requestInProgress.current = true; setBusy(true); clearResult(); clearErrors();
     try {
-      const currentSupplies = await listSupplies();
-      setSupplies(currentSupplies);
-      const input = recipeInputFromForm(values, currentSupplies);
-      const calculated = calculateProductionCost(input, currentSupplies, settings);
+      const [currentSupplies, currentRecipes] = await Promise.all([listSupplies(), listRecipes()]);
+      setSupplies(currentSupplies); setRecipes(currentRecipes);
+      const input = recipeInputFromForm(values, currentSupplies, currentRecipes, selectedId || undefined);
+      const calculated = calculateProductionCost({ ...input, id: selectedId || undefined }, currentSupplies, settings, currentRecipes);
       if (persist) {
         const saved = await saveRecipe(input, selectedId || undefined);
-        setRecipes((previous) => [...previous.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
+        setRecipes([...currentRecipes.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name)));
         setSelectedId(saved.id); reset(recipeToForm(saved));
         setIsEditingRecipe(false);
         setMessage('Receta guardada. Podés recuperarla desde la lista.');
@@ -215,16 +216,17 @@ export default function RecipeEditor() {
               { label: 'Batidora', value: selectedRecipe.electricMixerMinutes === null ? null : decimal.format(selectedRecipe.electricMixerMinutes) + ' min' },
             ]} />
             <section className="nested-card"><h3>Ingredientes</h3><dl className="ingredient-list">{selectedRecipe.ingredients.map((item, index) => <div key={index}><dt>{supplies.find((supply) => supply.id === item.supplyId)?.name ?? 'Insumo no disponible'}</dt><dd>{decimal.format(item.quantity)} {item.unit === 'unit' ? 'unidades' : item.unit}</dd></div>)}</dl></section>
+            {Boolean(selectedRecipe.subrecipes?.length) && <section className="nested-card"><h3>Preparaciones de otras recetas</h3><dl className="ingredient-list">{selectedRecipe.subrecipes?.map((item, index) => <div key={index}><dt>{recipes.find((recipe) => recipe.id === item.recipeId)?.name ?? 'Receta no disponible'}</dt><dd>{decimal.format(item.quantity)} {item.unit === 'unit' ? 'unidades' : item.unit}</dd></div>)}</dl></section>}
           </> : <>
             <label className="field">Nombre de la receta<Input {...register('name', { required: 'Ingresá un nombre.', maxLength: { value: 120, message: 'Usá hasta 120 caracteres.' } })} placeholder="Cookies con chocolate" aria-invalid={Boolean(errors.name)} aria-describedby="recipe-name-error" /><FieldError id="recipe-name-error" message={errors.name?.message} /></label>
             <fieldset><legend>Rendimiento de la tanda</legend><div className="field-row">
               <label className="field">Cantidad producida<Input {...register('yieldQuantity', { validate: (value) => validateDecimalField(value, 'el rendimiento', true) })} inputMode="decimal" placeholder="12" aria-invalid={Boolean(errors.yieldQuantity)} aria-describedby="yield-error" /><FieldError id="yield-error" message={errors.yieldQuantity?.message} /></label>
               <label className="field">Unidad de rendimiento<NativeSelect {...register('yieldUnit')}><UnitOptions /></NativeSelect></label>
             </div></fieldset>
-            <fieldset><legend>Tu trabajo</legend><p className="section-help">Horas de elaboración de una tanda. La tarifa se configura en «Valor de tu hora».</p>
+            <fieldset><legend>Tu trabajo</legend><p className="section-help">Horas de esta receta. El trabajo de las preparaciones se incluye desde sus propias recetas. La tarifa se configura en «Valor de tu hora».</p>
               <label className="field">Horas de trabajo<Input {...register('workingHours', { validate: (value) => value.trim() === '' || validateDecimalField(value, 'las horas de trabajo') })} inputMode="decimal" placeholder="Pendiente" aria-invalid={Boolean(errors.workingHours)} aria-describedby="working-hours-error" /><FieldError id="working-hours-error" message={errors.workingHours?.message} /></label>
             </fieldset>
-            <fieldset><legend>Energía de la tanda</legend><p className="section-help">Incluí el precalentado en el tiempo de horno. Dejá vacío lo que todavía no conozcas; usá 0 si no se utiliza.</p><div className="field-row">
+            <fieldset><legend>Energía de la tanda</legend><p className="section-help">Registrá solo el uso de esta receta, incluyendo el precalentado. Las preparaciones ya incluyen su energía. Dejá vacío lo que todavía no conozcas; usá 0 si no se utiliza.</p><div className="field-row">
               <label className="field">Horno a gas (minutos)<Input {...register('gasOvenMinutes', { validate: (value) => value.trim() === '' || validateDecimalField(value, 'los minutos de horno') })} inputMode="decimal" placeholder="Pendiente" aria-invalid={Boolean(errors.gasOvenMinutes)} aria-describedby="gas-minutes-error" /><FieldError id="gas-minutes-error" message={errors.gasOvenMinutes?.message} /></label>
               <label className="field">Batidora (minutos)<Input {...register('electricMixerMinutes', { validate: (value) => value.trim() === '' || validateDecimalField(value, 'los minutos de batidora') })} inputMode="decimal" placeholder="Pendiente" aria-invalid={Boolean(errors.electricMixerMinutes)} aria-describedby="electric-minutes-error" /><FieldError id="electric-minutes-error" message={errors.electricMixerMinutes?.message} /></label>
             </div></fieldset>
@@ -232,9 +234,24 @@ export default function RecipeEditor() {
               {fields.map((field, index) => <fieldset className="ingredient-row" key={field.id}><legend>Ingrediente {index + 1}</legend>
                 <label className="field" htmlFor={`ingredient-supply-${index}`}>Insumo<SearchableSelect id={`ingredient-supply-${index}`} value={watch(`ingredients.${index}.supplyId`)} onChange={(value) => { setValue(`ingredients.${index}.supplyId`, value, { shouldValidate: true, shouldDirty: true }); clearResult(); }} invalid={Boolean(errors.ingredients?.[index]?.supplyId)} describedBy={`supply-error-${index}`} placeholder="Buscá un insumo" options={supplies.map((supply) => ({ value: supply.id, label: supply.name }))} /><FieldError id={`supply-error-${index}`} message={errors.ingredients?.[index]?.supplyId?.message} /></label>
                 <div className="field-row price-field"><label className="field">Cantidad utilizada<Input {...register(`ingredients.${index}.quantity`, { validate: (value) => validateDecimalField(value, 'la cantidad utilizada', true) })} inputMode="decimal" aria-invalid={Boolean(errors.ingredients?.[index]?.quantity)} aria-describedby={`quantity-error-${index}`} /><FieldError id={`quantity-error-${index}`} message={errors.ingredients?.[index]?.quantity?.message} /></label><label className="field">Unidad de uso<NativeSelect {...register(`ingredients.${index}.unit`)}><UnitOptions /></NativeSelect></label></div>
-                <Button type="button" variant="ghost" className="remove-ingredient" onClick={() => removeIngredient(index)} disabled={fields.length === 1}>Quitar ingrediente {index + 1}</Button>
+                <Button type="button" variant="ghost" className="remove-ingredient" onClick={() => removeIngredient(index)} disabled={fields.length + subrecipeFields.length === 1}>Quitar ingrediente {index + 1}</Button>
               </fieldset>)}
-              <Button type="button" variant="outline" onClick={addIngredient} disabled={fields.length >= 100}><Plus aria-hidden="true" />Agregar ingrediente</Button>
+              <Button type="button" variant="outline" onClick={addIngredient} disabled={fields.length + subrecipeFields.length >= 100}><Plus aria-hidden="true" />Agregar ingrediente</Button>
+            </fieldset>
+            <fieldset><legend>Preparaciones de otras recetas</legend>
+              <p className="section-help">Guardá primero una preparación, como pasta de pistacho, con su rendimiento final. Agregá aquí la cantidad que usás: incluye sus ingredientes, trabajo y energía en proporción.</p>
+              {subrecipeFields.map((field, index) => <fieldset className="ingredient-row" key={field.id}><legend>Preparación {index + 1}</legend>
+                <label className="field" htmlFor={`subrecipe-${index}`}>Receta de la preparación<SearchableSelect id={`subrecipe-${index}`} value={watch(`subrecipes.${index}.recipeId`) ?? ''} onChange={(value) => {
+                  setValue(`subrecipes.${index}.recipeId`, value, { shouldValidate: true, shouldDirty: true });
+                  const recipe = recipes.find((item) => item.id === value);
+                  if (recipe) setValue(`subrecipes.${index}.unit`, recipe.yieldUnit, { shouldDirty: true });
+                  clearResult();
+                }} placeholder="Buscá una receta guardada" options={recipes.filter((recipe) => recipe.id !== selectedId).map((recipe) => ({ value: recipe.id, label: recipe.name }))} /></label>
+                <div className="field-row price-field"><label className="field">Cantidad de preparación<Input {...register(`subrecipes.${index}.quantity`, { validate: (value) => validateDecimalField(value ?? '', 'la cantidad de preparación', true) })} inputMode="decimal" aria-invalid={Boolean(errors.subrecipes?.[index]?.quantity)} aria-describedby={`subrecipe-quantity-error-${index}`} /><FieldError id={`subrecipe-quantity-error-${index}`} message={errors.subrecipes?.[index]?.quantity?.message} /></label>
+                  <label className="field">Unidad de preparación<NativeSelect {...register(`subrecipes.${index}.unit`)}><UnitOptions /></NativeSelect></label></div>
+                <Button type="button" variant="ghost" className="remove-ingredient" onClick={() => { removeSubrecipe(index); clearResult(); }} disabled={fields.length + subrecipeFields.length === 1}>Quitar preparación {index + 1}</Button>
+              </fieldset>)}
+              <Button type="button" variant="outline" onClick={() => { appendSubrecipe({ recipeId: '', quantity: '', unit: 'g' }); clearResult(); }} disabled={fields.length + subrecipeFields.length >= 100 || !recipes.some((recipe) => recipe.id !== selectedId)}><Plus aria-hidden="true" />Agregar preparación</Button>
             </fieldset>
             <p className="decimal-help">Podés usar coma o punto decimal, sin separador de miles.</p>
             <div className="form-actions editor-actions"><Button type="submit">{busy ? 'Guardando…' : selectedId ? 'Guardar cambios' : 'Guardar receta'}</Button><Button type="button" variant="outline" onClick={cancelRecipe}>Cancelar</Button>{selectedId && <Button type="button" variant="destructive" onClick={handleDeleteRecipe}>Eliminar receta</Button>}</div>
@@ -245,7 +262,9 @@ export default function RecipeEditor() {
       <aside className="result-column" aria-label="Configuración y costo de la tanda">
         <section className="result-card" aria-live="polite"><p className="eyebrow">COSTO DE LA TANDA</p>{result ? <><h2 className="result-amount">{pesos.format(result.productionSubtotal)}</h2>
           <dl className="result-breakdown"><div><dt>Ingredientes</dt><dd>{pesos.format(result.ingredientsSubtotal)}</dd></div><div><dt>Tu remuneración</dt><dd>{result.laborCost === null ? 'Pendiente' : pesos.format(result.laborCost)}</dd></div><div><dt>Horno a gas</dt><dd>{result.gasCost === null ? 'Pendiente' : pesos.format(result.gasCost)}</dd></div><div><dt>Batidora</dt><dd>{result.electricityCost === null ? 'Pendiente' : pesos.format(result.electricityCost)}</dd></div></dl>
+          {result.subrecipeItems.length > 0 && <><dl className="result-breakdown"><div><dt>Preparaciones (incluyen trabajo y energía)</dt><dd>{pesos.format(result.subrecipesSubtotal)}</dd></div></dl><p className="section-help">Los importes anteriores corresponden a esta receta. Las preparaciones agregan sus propios costos. Trabajo total incluido: {result.totalLaborCost === null ? 'Pendiente' : pesos.format(result.totalLaborCost)}.</p></>}
           <dl className="ingredient-list result-ingredients">{result.items.map((item, index) => <div key={index}><dt>{item.name}<br /><small>{decimal.format(item.quantity)} {item.unit}</small></dt><dd>{pesos.format(item.cost)}</dd></div>)}</dl>
+          {result.subrecipeItems.length > 0 && <dl className="ingredient-list result-subrecipes">{result.subrecipeItems.map((item, index) => <div key={index}><dt>{item.name}<br /><small>{decimal.format(item.quantity)} {item.unit}</small></dt><dd>{pesos.format(item.cost)}</dd></div>)}</dl>}
           {result.missingInputs.length > 0 && <p className="pending-cost" role="status">Falta completar: {result.missingInputs.join(' y ')}. El importe es parcial.</p>}<p className="result-footnote">Incluye tu trabajo para valorar la tanda. Los envases se suman al cotizar la venta.</p>
         </> : <><h2 className="result-placeholder">Tu receta, más clara.</h2><p className="result-description">Calculá la tanda para conocer sus ingredientes, trabajo y energía.</p></>}</section>
         <form className="catalog-card settings-card" onSubmit={handleSettingsSubmit(updateHourlyRate)} onChange={clearResult} noValidate aria-label="Valor de tu hora"><fieldset className="form-controls" disabled={busy || loading}>
