@@ -3,6 +3,7 @@ import type { TransformFnParams } from 'class-transformer';
 import type { ValidationError } from 'class-validator';
 
 const fieldLabels: Record<string, string> = {
+  title: 'El título', content: 'La nota', date: 'La fecha', color: 'El color', pinned: 'La nota fijada',
   name: 'El nombre', purchaseQuantity: 'La cantidad comprada', purchasePrice: 'El precio de compra', purchaseUnit: 'La unidad de compra',
   yieldQuantity: 'El rendimiento', yieldUnit: 'La unidad de rendimiento', workingHours: 'Las horas de trabajo',
   gasOvenMinutes: 'Los minutos de horno', electricMixerMinutes: 'Los minutos de batidora/mixer',
@@ -20,6 +21,7 @@ function firstMessage(errors: ValidationError[]): string {
     if (error.constraints) {
       const label = fieldLabels[error.property] ?? 'El dato enviado';
       const messages: Record<string, string> = {
+        isCalendarDate: 'La fecha debe ser un día válido con formato AAAA-MM-DD.', isBoolean: `${label}: elegí sí o no.`,
         isString: `${label}: ingresá un texto.`, isNotEmpty: `${label}: completá este campo.`,
         maxLength: `${label}: superaste la longitud permitida.`, isNumber: `${label}: ingresá un número finito.`,
         isInt: `${label}: ingresá un número entero.`, isPositive: `${label}: debe ser mayor que cero.`,

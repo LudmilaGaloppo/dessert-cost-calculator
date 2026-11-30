@@ -4,11 +4,14 @@ import { MongooseModule, getModelToken } from '@nestjs/mongoose';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { FeaturesModule } from '../../src/features.module.js';
 import { configureApp } from '../../src/common/configure-app.js';
+import { createMemoryModel } from './memory-model.js';
+import type { CalendarNoteInput } from '@dessert-cost/shared';
 
 /** Inicia los módulos reales sustituyendo únicamente MongoDB por modelos de prueba. */
 export async function createHttpTestApp(models: Record<string, unknown>): Promise<NestExpressApplication> {
   const builder = Test.createTestingModule({ imports: [FeaturesModule] });
-  for (const [name, model] of Object.entries(models)) builder.overrideProvider(getModelToken(name)).useValue(model);
+  const testModels = { CalendarNote: createMemoryModel<CalendarNoteInput>('507f1f77bcf86cd799439080'), ...models };
+  for (const [name, model] of Object.entries(testModels)) builder.overrideProvider(getModelToken(name)).useValue(model);
   const module = await builder.compile();
   const app = module.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });
   configureApp(app);

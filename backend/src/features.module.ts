@@ -4,7 +4,8 @@ import { RecipesModule } from './recipes/recipes.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { PackagingModule } from './packaging/packaging.module.js';
 import { StickersModule } from './stickers/stickers.module.js';
+import { CalendarModule } from './calendar/calendar.module.js';
 
 /** Reúne las funcionalidades para reutilizar las mismas rutas y servicios en pruebas. */
-@Module({ imports: [SuppliesModule, RecipesModule, SettingsModule, PackagingModule, StickersModule] })
+@Module({ imports: [SuppliesModule, RecipesModule, SettingsModule, PackagingModule, StickersModule, CalendarModule] })
 export class FeaturesModule {}

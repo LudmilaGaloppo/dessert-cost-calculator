@@ -1,6 +1,8 @@
 // Unión de literales: solo estas unidades son válidas en el modelo.
 export type Unit = 'g' | 'kg' | 'ml' | 'l' | 'unit';
 
+export type { CalendarNote, CalendarNoteInput, NoteColor } from './notes.js';
+
 // Datos que se envían al guardar un insumo; el servidor asigna su identificador.
 export interface SupplyInput {
   name: string;
