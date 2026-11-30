@@ -7,6 +7,7 @@ Este documento reúne las líneas de evolución del producto. No establece fecha
 - Catálogos persistidos de insumos y envases.
 - Recetas con rendimiento, ingredientes y tiempos de elaboración.
 - Preparaciones reutilizables dentro de otras recetas, con costos proporcionales y referencias protegidas.
+- Calendario mensual con notas fechadas y generales, colores y notas fijadas, persistidas en MongoDB.
 - Configuración general de trabajo y energía.
 - Cotización por cantidad de unidades, envase y stickers.
 - Sugerencia de precios y evaluación de ganancia total y excedente.

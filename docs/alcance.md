@@ -19,6 +19,7 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 | Precios | Sugerencia por recargo o margen y evaluación de un precio manual |
 | Persistencia | Catálogos, recetas y configuración general |
 | Interfaz | Lectura y edición consistentes, búsqueda con teclado y protección de cambios pendientes |
+| Calendario | Agenda mensual, notas por fecha y notas generales, colores, notas fijadas y CRUD persistido |
 
 ## Reglas del cálculo
 
