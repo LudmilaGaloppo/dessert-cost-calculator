@@ -6,6 +6,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 
 - **Catálogo de insumos:** registro de compras, precios, cantidades y unidades, con conversión entre gramos y kilogramos, o mililitros y litros.
 - **Gestión de recetas:** ingredientes, rendimiento por tanda y desglose de costos calculado con los precios vigentes del catálogo.
+- **Preparaciones reutilizables:** una receta puede usar cantidades de otras recetas, como pasta de pistacho en cookies. Se prorratean ingredientes, trabajo y energía según el rendimiento final, sin duplicar costos.
 - **Trabajo y energía:** tarifa por hora, tiempo de elaboración y estimación de gas y electricidad según el uso de cada receta.
 - **Packaging:** catálogo de bolsas y cajas, capacidad por envase y costo de stickers, aplicados a la cantidad elegida para la venta.
 - **Simulación de precios:** sugerencias por recargo sobre costo o margen sobre venta, y evaluación de un precio manual.

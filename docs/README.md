@@ -15,6 +15,7 @@ Referencia técnica de DessertCostCalculator: reglas de cálculo, modelo de dato
 | [Modelo de datos](02-modelo-de-datos.md) | Insumos, recetas, configuración, envases y resultados |
 | [Función de costo de un ingrediente](03-primera-funcion.md) | Contrato, validación y uso de la función de dominio |
 | [Cálculo de una receta](04-calculo-de-receta.md) | Relación con el catálogo, desglose y subtotal |
+| [Preparaciones y subrecetas](13-subrecetas.md) | Recetas dentro de otras, rendimiento final y costos proporcionales |
 | [Trabajo propio y producción](09-mano-de-obra.md) | Horas, tarifa, datos pendientes y remuneración |
 | [Energía estimada](11-energia-estimada.md) | Promedios diarios y prorrateo por tiempo de uso |
 | [Packaging y cotización](10-packaging-y-cotizacion.md) | Envases, stickers, capacidad y cantidad vendida |

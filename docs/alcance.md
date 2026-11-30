@@ -12,6 +12,7 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 |---|---|
 | Insumos | Crear, consultar, editar y eliminar compras de referencia con cantidad, unidad y precio |
 | Recetas | Ingredientes relacionados con el catálogo, rendimiento por tanda y tiempos de trabajo y artefactos |
+| Preparaciones | Uso de otras recetas por cantidad, con costo proporcional de ingredientes, trabajo y energía; protección contra ciclos y eliminación de recetas utilizadas |
 | Producción | Desglose de ingredientes, remuneración de trabajo propio y energía estimada |
 | Packaging | Envases individuales o cajas con capacidad y stickers configurables |
 | Venta | Cotización por cantidad de unidades y presentación elegida |
