@@ -8,7 +8,7 @@ La sección Recetas permite crear, consultar, editar y eliminar recetas con sus 
 - Rendimiento de la tanda: `yieldQuantity` y `yieldUnit`.
 - Horas de trabajo: `workingHours`.
 - Minutos de horno a gas: `gasOvenMinutes`.
-- Minutos de batidora: `electricMixerMinutes`.
+- Minutos de batidora/mixer: `electricMixerMinutes`.
 - Ingredientes con `supplyId`, `quantity` y `unit`.
 
 Los tiempos pueden quedar pendientes mediante `null`. La receta no guarda los precios ni los nombres de los insumos como copias: utiliza sus identificadores para consultar el catálogo.

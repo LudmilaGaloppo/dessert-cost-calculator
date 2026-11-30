@@ -9,7 +9,7 @@ La aplicación estima gas y electricidad mediante un promedio diario configurabl
 | Configuración | `gasDailyAverage` | Costo promedio diario de gas |
 | Configuración | `electricityDailyAverage` | Costo promedio diario de electricidad |
 | Receta | `gasOvenMinutes` | Tiempo de horno a gas, incluido el precalentado |
-| Receta | `electricMixerMinutes` | Tiempo total de batidora eléctrica |
+| Receta | `electricMixerMinutes` | Tiempo total de batidora/mixer eléctrica |
 
 Los promedios se guardan una vez en la configuración general. Cada receta conserva sus tiempos de uso. Los valores se cargan explícitamente; no hay consumos ni importes domésticos precargados.
 

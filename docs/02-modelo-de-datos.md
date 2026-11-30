@@ -27,7 +27,7 @@ La cantidad y la unidad se almacenan por separado. Los importes se guardan como 
 | `yieldUnit` | Unidad del rendimiento |
 | `workingHours` | Horas de trabajo atribuibles a la tanda, o `null` |
 | `gasOvenMinutes` | Minutos de horno a gas, o `null` |
-| `electricMixerMinutes` | Minutos de batidora eléctrica, o `null` |
+| `electricMixerMinutes` | Minutos de batidora/mixer eléctrica, o `null` |
 | `ingredients` | Lista de ingredientes utilizados |
 
 Cada `RecipeIngredient` contiene `supplyId`, `quantity` y `unit`. El precio y el nombre se consultan en el catálogo; no se duplican dentro de la receta. Al recalcular, se utilizan los precios vigentes.
