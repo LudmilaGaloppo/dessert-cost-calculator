@@ -33,6 +33,18 @@ Si todos los cálculos tienen un precio evaluado, el cobro se completa con la su
 
 El pedido permanece como borrador durante esta composición. Los costos históricos de cada variedad se guardan junto con la venta, y pueden consultarse después de recargar la aplicación. Las ventas anteriores sin desglose siguen siendo compatibles.
 
+## Regalos dentro del pedido
+
+En el contenido del borrador, el botón **Regalo**, junto a **Quitar**, marca todas las cookies de esa línea como **Regalo · Sin cargo**. Volver a tocarlo permite cobrarla otra vez. Para regalar solo algunas cookies de un sabor, agregá esa cantidad en una línea separada.
+
+- Los regalos conservan sus gastos, packaging y remuneración de trabajo dentro de los costos. Por eso reducen la ganancia del pedido: el cliente no paga por ellos, pero producirlos tiene un costo.
+- El total calculado a partir de precios evaluados excluye las líneas de regalo, aunque su precio todavía esté pendiente. Al desmarcarlas, vuelve a considerar su precio original.
+- Un total personalizado de un pedido mixto se conserva, porque puede incluir descuentos u otros ajustes. La interfaz aclara que hay que revisarlo para que corresponda solo a los productos cobrados.
+- Si todas las líneas son regalos, el cobro se establece en cero y no es editable. La API también rechaza un cobro positivo para un pedido compuesto únicamente por regalos.
+- La marca se conserva al agregar más sabores, guardar y volver a consultar el pedido. En el historial y la edición del registro se muestra el estado guardado.
+
+`SoldOrderItem.isGift` es un booleano opcional. La ausencia del campo equivale a una línea de venta, lo que mantiene compatibles los pedidos anteriores. Los totales de gastos y trabajo siguen sumando todas las líneas, incluidos los regalos.
+
 ## Cálculos
 
 ```text
