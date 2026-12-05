@@ -16,6 +16,10 @@ export class SoldOrderItem implements ItemData {
   laborCost!: number;
   @Prop({ type: Boolean, default: undefined })
   isGift?: boolean;
+  @Prop({ type: Number, default: undefined, min: 1, validate: Number.isInteger })
+  packagingCapacity?: number;
+  @Prop({ type: Number, default: undefined, min: 0, validate: Number.isInteger })
+  packagingIncludedIn?: number;
 }
 const SoldOrderItemSchema = SchemaFactory.createForClass(SoldOrderItem);
 

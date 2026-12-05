@@ -93,4 +93,26 @@ test('pedidos vendidos: CRUD, importes históricos, pérdidas y validación de f
   assert.equal((await write({ ...input, revenue: 100 }, `/${allGift.id}`, 'PUT')).status, 400);
   const reread = await (await fetch(url)).json() as { orders: SoldOrder[] };
   assert.equal(reread.orders.find((item) => item.id === mixedGift.id)?.items?.[2].isGift, true);
+  const box = { recipeName: 'Pistacho', packagingName: 'Caja de 5', quantity: 3, expenses: 195, laborCost: 300, packagingCapacity: 5 };
+  const included = { recipeName: 'Chips', packagingName: 'Caja de 5', quantity: 2, expenses: 40, laborCost: 200, packagingIncludedIn: 0 };
+  const sharedResponse = await write({ ...input, items: [box, included] });
+  assert.equal(sharedResponse.status, 201);
+  const { order: shared } = await sharedResponse.json() as { order: SoldOrder };
+  assert.deepEqual(shared.items, [box, included]);
+  assert.equal(shared.expenses, 235);
+  assert.equal(shared.laborCost, 500);
+  for (const invalidItems of [
+    [included], [items[0], included], [box, { ...included, quantity: 3 }],
+    [box, { ...included, packagingIncludedIn: 1 }], [box, { ...included, packagingIncludedIn: -1 }],
+    [box, { ...included, packagingIncludedIn: '0' }], [box, { ...included, packagingIncludedIn: null }],
+    [box, { ...included, packagingIncludedIn: 0.5 }], [box, { ...included, packagingCapacity: 5 }],
+    [box, included, { ...included, packagingIncludedIn: 1 }], [{ ...box, packagingCapacity: 0 }],
+    [{ ...box, packagingCapacity: null }], [{ ...box, packagingCapacity: '5' }],
+  ]) assert.equal((await write({ ...input, items: invalidItems })).status, 400, JSON.stringify(invalidItems));
+  assert.equal((await write({ ...input, items: [box, { ...included, quantity: 3, isGift: true }] })).status, 400);
+  assert.equal((await write({ ...shared, items: [{ ...box, packagingCapacity: 4 }, included] }, `/${shared.id}`, 'PUT')).status, 400);
+  assert.equal((await write({ ...shared, items: [included] }, `/${shared.id}`, 'PUT')).status, 400);
+  const sharedEdit = await write({ ...input, revenue: 20000 }, `/${shared.id}`, 'PUT');
+  assert.equal(sharedEdit.status, 200);
+  assert.deepEqual((await sharedEdit.json() as { order: SoldOrder }).order.items, [box, included]);
 });

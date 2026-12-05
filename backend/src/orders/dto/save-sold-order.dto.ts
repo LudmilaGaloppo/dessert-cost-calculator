@@ -20,6 +20,12 @@ export class SoldOrderItemDto implements SoldOrderItem {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   isGift?: boolean;
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt() @IsPositive()
+  packagingCapacity?: number;
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt() @Min(0)
+  packagingIncludedIn?: number;
 }
 
 /** Los cálculos de cada variedad comparten un único pedido, cobro y fecha. */

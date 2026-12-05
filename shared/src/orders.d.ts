@@ -7,6 +7,10 @@ export interface SoldOrderItem {
   laborCost: number;
   /** Sin cargo para el cliente; sus costos siguen incluidos en el pedido. Ausente equivale a false. */
   isGift?: boolean;
+  /** Capacidad histórica de la caja propia de esta línea, en cookies. */
+  packagingCapacity?: number;
+  /** Índice (desde cero) de una línea anterior cuya caja contiene también estas cookies. */
+  packagingIncludedIn?: number;
 }
 
 /** Venta realizada. Los importes totales quedan congelados, sin referencias al catálogo. */

@@ -59,4 +59,20 @@ test('MongoDB conserva los importes históricos y permite recuperar, editar y el
   assert.deepEqual(persisted?.items, items);
   assert.equal(persisted?.expenses, 461.5);
   assert.equal(persisted?.laborCost, 1600);
+  const sharedItems = [
+    { recipeName: 'Pistacho', packagingName: 'Caja de 5', quantity: 3, expenses: 195, laborCost: 300, packagingCapacity: 5 },
+    { recipeName: 'Chips', packagingName: 'Caja de 5', quantity: 2, expenses: 40, laborCost: 200, packagingIncludedIn: 0 },
+  ];
+  const sharedResponse = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...input, items: sharedItems }) });
+  assert.equal(sharedResponse.status, 201);
+  const { order: shared } = await sharedResponse.json() as { order: SoldOrder };
+  const fourth = await mongoose.createConnection(uri, { dbName, serverSelectionTimeoutMS: 5000 }).asPromise();
+  try {
+    const service = new OrdersService(fourth.model<OrderEntity>(OrderEntity.name, SoldOrderSchema));
+    assert.deepEqual((await service.findAll()).find((order) => order.id === shared.id)?.items, sharedItems);
+  } finally { await fourth.close(); }
+  const sharedStored = await connection.collection('sold_orders').findOne({ _id: new mongoose.Types.ObjectId(shared.id) });
+  assert.equal(sharedStored?.expenses, 235);
+  assert.equal(sharedStored?.items[0].packagingCapacity, 5);
+  assert.equal(sharedStored?.items[1].packagingIncludedIn, 0);
 });
