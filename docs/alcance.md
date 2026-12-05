@@ -15,6 +15,7 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 | Preparaciones | Uso de otras recetas por cantidad, con costo proporcional de ingredientes, trabajo y energía; protección contra ciclos y eliminación de recetas utilizadas |
 | Producción | Desglose de ingredientes, remuneración de trabajo propio y energía estimada |
 | Packaging | Envases individuales o cajas con capacidad y stickers configurables |
+| Packaging compartido | Un sabor puede incluirse en la caja de otro ítem del pedido, sin duplicar envases ni stickers y verificando la capacidad total |
 | Venta | Cotización por cantidad de unidades y presentación elegida |
 | Precios | Sugerencia por recargo o margen y evaluación de un precio manual |
 | Pedidos vendidos | Composición de un único pedido con varios cálculos de sabores, cantidades y presentaciones, costos automáticos y desglose histórico; confirmación de cliente, fecha y cobro total |

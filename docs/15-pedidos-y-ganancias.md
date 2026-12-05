@@ -27,11 +27,28 @@ Un cálculo representa una variedad, cantidad y presentación, no un pedido inde
 
 Al pasar entre borrador y calculadora se conservan los datos ingresados, aunque todavía estén incompletos. **Volver al pedido** permite regresar sin agregar otro cálculo; si hay una simulación sin agregar, se pide confirmación antes de descartarla y se conserva el pedido en preparación.
 
-Los gastos y la remuneración totales son la suma de los cálculos agregados. Cada línea incluye el packaging de su presentación; no se redistribuyen envases entre líneas. Antes de guardar se puede quitar una línea y se actualizan los totales; el pedido debe conservar al menos una y admite hasta 100 cálculos.
+Los gastos y la remuneración totales son la suma de los cálculos agregados. Cada línea puede usar una presentación propia o incluirse en una caja ya calculada en otra línea. Antes de guardar se puede quitar una línea y se actualizan los totales; el pedido debe conservar al menos una y admite hasta 100 cálculos.
 
 Si todos los cálculos tienen un precio evaluado, el cobro se completa con la suma de esos precios. Si falta alguno, queda vacío para ingresar el total real. Un cobro total personalizado se conserva al agregar o quitar variedades. Los precios individuales sirven para preparar ese cobro, mientras que la venta guarda un único importe final.
 
 El pedido permanece como borrador durante esta composición. Los costos históricos de cada variedad se guardan junto con la venta, y pueden consultarse después de recargar la aplicación. Las ventas anteriores sin desglose siguen siendo compatibles.
+
+## Varios sabores en una misma caja
+
+Para un pedido de 3 cookies de pistacho y 2 de chips en una sola caja de cinco:
+
+1. Calculá las 3 de pistacho con la caja elegida y agregalas al pedido. Ese cálculo incluye una caja y sus stickers.
+2. Elegí **Agregar otro sabor** y seleccioná las cookies de chips.
+3. En **Presentación**, elegí **Incluido en otro packaging del pedido**. En **Packaging del pedido**, elegí la caja de las de pistacho; se indica cuántos lugares quedan libres.
+4. Calculá las 2 de chips y agregalas al pedido. Este cálculo incluye producción y trabajo, con cero envases y stickers adicionales.
+
+La opción aparece cuando el borrador tiene una caja propia con capacidad conocida. Si hay varias, se puede elegir cuál usar. Se conserva la capacidad que tenía la caja cuando se calculó, sin releerla del catálogo para modificar pedidos anteriores. Los envases individuales no son cajas compartidas.
+
+La capacidad se comprueba sumando las cookies de la línea original y de todos los ítems incluidos, también los regalos. Si no entran, hay que elegir otra presentación o reducir la cantidad. La API valida la misma restricción al guardar.
+
+En el contenido y el historial se muestra qué ítem aporta la caja y cuántas cookies la ocupan. No se puede quitar la línea que aporta una caja mientras otros ítems la usen: hay que quitar primero esos ítems. Quitar otra línea conserva las referencias de las cajas compartidas.
+
+`SoldOrderItem.packagingCapacity` guarda la capacidad de una caja propia. `packagingIncludedIn` referencia el índice, desde cero, de una línea anterior con caja propia. Una línea incluida no puede aportar otra caja ni apuntar a otra línea que ya esté incluida. Ambos campos son opcionales para conservar compatibilidad con pedidos anteriores.
 
 ## Regalos dentro del pedido
 
