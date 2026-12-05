@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import type { SoldOrder as OrderData } from '@dessert-cost/shared';
@@ -6,7 +6,18 @@ import { SoldOrder } from './sold-order.entity.js';
 import type { SaveSoldOrderDto } from './dto/save-sold-order.dto.js';
 
 function toOrder(document: SoldOrder & { _id: { toString(): string } }): OrderData {
-  return { id: document._id.toString(), name: document.name, soldOn: document.soldOn, revenue: document.revenue, expenses: document.expenses, laborCost: document.laborCost ?? null };
+  return { id: document._id.toString(), name: document.name, soldOn: document.soldOn, revenue: document.revenue, expenses: document.expenses, laborCost: document.laborCost ?? null,
+    ...(document.items ? { items: document.items.map(({ recipeName, packagingName, quantity, expenses, laborCost }) => ({ recipeName, packagingName, quantity, expenses, laborCost })) } : {}),
+  };
+}
+
+/** Los totales del pedido se obtienen de sus líneas, sin consultar precios actuales. */
+function withItemTotals(input: SaveSoldOrderDto): SaveSoldOrderDto {
+  if (!input.items) return input;
+  const expenses = input.items.reduce((sum, item) => sum + item.expenses, 0);
+  const laborCost = input.items.reduce((sum, item) => sum + item.laborCost, 0);
+  if (!Number.isFinite(expenses) || !Number.isFinite(laborCost)) throw new BadRequestException('Los costos totales del pedido deben ser finitos.');
+  return { ...input, expenses, laborCost };
 }
 
 @Injectable()
@@ -18,11 +29,17 @@ export class OrdersService {
   }
 
   async create(input: SaveSoldOrderDto): Promise<OrderData> {
-    return toOrder(await this.orders.create(input));
+    return toOrder(await this.orders.create(withItemTotals(input)));
   }
 
   async update(id: string, input: SaveSoldOrderDto): Promise<OrderData> {
-    const document = await this.orders.findByIdAndUpdate(id, { $set: input }, { returnDocument: 'after', runValidators: true }).lean().exec();
+    let completeInput = input;
+    if (input.items === undefined) {
+      const previous = await this.orders.findOne({ _id: id }).lean().exec();
+      if (!previous) throw new NotFoundException('El pedido no existe.');
+      if (previous.items) completeInput = { ...input, items: previous.items };
+    }
+    const document = await this.orders.findByIdAndUpdate(id, { $set: withItemTotals(completeInput) }, { returnDocument: 'after', runValidators: true }).lean().exec();
     if (!document) throw new NotFoundException('El pedido no existe.');
     return toOrder(document);
   }

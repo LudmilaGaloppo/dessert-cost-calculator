@@ -3,6 +3,7 @@ import type { TransformFnParams } from 'class-transformer';
 import type { ValidationError } from 'class-validator';
 
 const fieldLabels: Record<string, string> = {
+  items: 'Los cálculos del pedido', recipeName: 'La receta', packagingName: 'La presentación',
   soldOn: 'La fecha de venta', revenue: 'El importe cobrado', expenses: 'Los gastos del pedido', laborCost: 'La remuneración por tu trabajo',
   title: 'El título', content: 'La nota', date: 'La fecha', color: 'El color', pinned: 'La nota fijada',
   name: 'El nombre', purchaseQuantity: 'La cantidad comprada', purchasePrice: 'El precio de compra', purchaseUnit: 'La unidad de compra',
@@ -28,8 +29,8 @@ function firstMessage(errors: ValidationError[]): string {
         isInt: `${label}: ingresá un número entero.`, isPositive: `${label}: debe ser mayor que cero.`,
         min: `${label}: no puede ser negativo.`, isIn: `${label}: elegí una opción válida.`,
         equals: `${label}: por ahora debe expresarse en unidades.`, isMongoId: `${label}: no es válido.`,
-        isArray: `${label}: enviá una lista.`, arrayMinSize: 'La receta debe tener al menos un ingrediente.',
-        arrayMaxSize: 'La receta admite hasta 100 ingredientes.', nestedValidation: 'Revisá los datos del ingrediente.',
+        isArray: `${label}: enviá una lista.`, arrayMinSize: error.property === 'items' ? 'El pedido debe tener al menos un cálculo.' : 'La receta debe tener al menos un ingrediente.',
+        arrayMaxSize: error.property === 'items' ? 'El pedido admite hasta 100 cálculos.' : 'La receta admite hasta 100 ingredientes.', nestedValidation: 'Revisá los datos enviados.',
       };
       const constraint = Object.keys(error.constraints)[0];
       return messages[constraint] ?? Object.values(error.constraints)[0];

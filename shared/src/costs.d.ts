@@ -2,7 +2,7 @@
 export type Unit = 'g' | 'kg' | 'ml' | 'l' | 'unit';
 
 export type { CalendarNote, CalendarNoteInput, NoteColor } from './notes.js';
-export type { SoldOrder, SoldOrderInput } from './orders.js';
+export type { SoldOrder, SoldOrderInput, SoldOrderItem } from './orders.js';
 
 // Datos que se envían al guardar un insumo; el servidor asigna su identificador.
 export interface SupplyInput {

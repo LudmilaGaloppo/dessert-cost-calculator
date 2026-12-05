@@ -38,4 +38,25 @@ test('MongoDB conserva los importes históricos y permite recuperar, editar y el
   assert.equal(stored?.soldOn, '2026-12-01');
   assert.equal((await fetch(url + '/' + order.id, { method: 'DELETE' })).status, 204);
   assert.deepEqual(await (await fetch(url)).json(), { orders: [] });
+  const items = [
+    { recipeName: 'Triple choco', packagingName: 'Bolsa', quantity: 5, expenses: 100.25, laborCost: 500 },
+    { recipeName: 'Chips', packagingName: 'Bolsa', quantity: 8, expenses: 240.5, laborCost: 800 },
+    { recipeName: 'Pistacho', packagingName: 'Bolsa', quantity: 3, expenses: 120.75, laborCost: 300 },
+  ];
+  const multiResponse = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...input, items }) });
+  assert.equal(multiResponse.status, 201);
+  const { order: multi } = await multiResponse.json() as { order: SoldOrder };
+  assert.equal(multi.expenses, 461.5);
+  assert.equal(multi.laborCost, 1600);
+  assert.deepEqual(multi.items, items);
+  const third = await mongoose.createConnection(uri, { dbName, serverSelectionTimeoutMS: 5000 }).asPromise();
+  try {
+    const service = new OrdersService(third.model<OrderEntity>(OrderEntity.name, SoldOrderSchema));
+    assert.deepEqual(await service.findAll(), [multi]);
+  } finally { await third.close(); }
+  assert.equal((await fetch(url + '/' + multi.id, { method: 'PUT', headers, body: JSON.stringify({ ...multi, name: 'Ana · pedido mixto', revenue: 20000 }) })).status, 200);
+  const persisted = await connection.collection('sold_orders').findOne({ name: 'Ana · pedido mixto' });
+  assert.deepEqual(persisted?.items, items);
+  assert.equal(persisted?.expenses, 461.5);
+  assert.equal(persisted?.laborCost, 1600);
 });

@@ -46,4 +46,31 @@ test('pedidos vendidos: CRUD, importes históricos, pérdidas y validación de f
   assert.equal((await fetch(url + '/invalid', { method: 'DELETE' })).status, 400);
   assert.equal((await fetch(url + '/' + order.id, { method: 'DELETE' })).status, 204);
   assert.equal((await fetch(url + '/' + order.id, { method: 'DELETE' })).status, 404);
+  const items = [
+    { recipeName: ' Triple choco ', packagingName: 'Bolsa', quantity: 5, expenses: 100, laborCost: 500 },
+    { recipeName: 'Chips', packagingName: 'Bolsa', quantity: 8, expenses: 240, laborCost: 800 },
+    { recipeName: 'Pistacho', packagingName: 'Bolsa', quantity: 3, expenses: 120, laborCost: 300 },
+  ];
+  const multiResponse = await write({ ...input, expenses: 0, laborCost: 0, items });
+  assert.equal(multiResponse.status, 201);
+  const { order: multi } = await multiResponse.json() as { order: SoldOrder };
+  assert.equal(multi.expenses, 460);
+  assert.equal(multi.laborCost, 1600);
+  assert.deepEqual(multi.items, items.map((item) => ({ ...item, recipeName: item.recipeName.trim() })));
+  for (const invalidItems of [[], null, [null], ['Chips'], [{ ...items[0], quantity: 0 }], [{ ...items[0], quantity: 1.5 }], [{ ...items[0], expenses: -1 }], [{ ...items[0], laborCost: null }], [{ ...items[0], recipeName: '' }], [{ ...items[0], packagingName: 'x'.repeat(121) }], Array.from({ length: 101 }, () => items[0])]) {
+    assert.equal((await write({ ...input, items: invalidItems })).status, 400, JSON.stringify(invalidItems));
+  }
+  assert.equal((await write({ ...input, items: [{ ...items[0], expenses: 1e308 }, { ...items[0], expenses: 1e308 }] })).status, 400);
+  const update = await write({ ...multi, revenue: 20000, expenses: 999, laborCost: 999, items: multi.items?.slice(0, 2) }, `/${multi.id}`, 'PUT');
+  assert.equal(update.status, 200);
+  const { order: changed } = await update.json() as { order: SoldOrder };
+  assert.equal(changed.expenses, 340);
+  assert.equal(changed.laborCost, 1300);
+  // Un cliente anterior puede editar metadatos sin borrar el desglose existente.
+  const oldClientUpdate = await write({ ...input, revenue: 22000 }, `/${multi.id}`, 'PUT');
+  assert.equal(oldClientUpdate.status, 200);
+  const { order: preserved } = await oldClientUpdate.json() as { order: SoldOrder };
+  assert.deepEqual(preserved.items, changed.items);
+  assert.equal(preserved.expenses, 340);
+  assert.equal(preserved.laborCost, 1300);
 });
