@@ -110,7 +110,9 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
   }
 
   function removeCalculation(index: number) {
-    if (draft) updateComposition(removeOrderDraftItem(captureOrderDraft(draft, form.getValues()), index));
+    if (!draft) return;
+    try { updateComposition(removeOrderDraftItem(captureOrderDraft(draft, form.getValues()), index)); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo quitar el cálculo del pedido.'); }
   }
 
   function toggleGift(index: number) {
@@ -187,7 +189,7 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
           <div className="card-heading"><h2>{selectedId ? 'Editar pedido vendido' : 'Registrar pedido vendido'}</h2></div>
           <p className="section-help">{selectedId ? 'Podés corregir el pedido, la fecha y el cobro. Se conservan los costos históricos de esta venta.' : 'El costo y tu remuneración ya vienen del cálculo de la venta. Solo confirmá el pedido, la fecha y cuánto cobraste.'}</p>
           {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft && !selectedId ? removeCalculation : undefined} onToggleGift={draft && !selectedId ? toggleGift : undefined} />}
-          {draft && !selectedId && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Cada cálculo incluye su presentación y packaging. Todos se guardan como un solo pedido.</p></div>}
+          {draft && !selectedId && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Podés elegir una presentación propia o incluir el siguiente sabor en una caja de este pedido. Los envases y stickers compartidos se cuentan una sola vez.</p></div>}
           <label className="field">Pedido o cliente<Input id="order-name" {...register('name', { validate: (value) => (value.trim().length > 0 && value.trim().length <= 120) || 'Ingresá un nombre de entre 1 y 120 caracteres.' })} aria-invalid={Boolean(errors.name)} aria-describedby="order-name-error" placeholder="Por ejemplo, caja de cookies · Ana" /></label>
           {errors.name && <span id="order-name-error" className="field-error" role="alert">{errors.name.message}</span>}
           <label className="field price-field">Fecha de venta<Input type="date" min="0001-01-01" max="9999-12-31" {...register('soldOn', { validate: (value) => isCalendarDate(value) || 'Ingresá una fecha de venta válida.' })} aria-invalid={Boolean(errors.soldOn)} aria-describedby="order-date-error" /></label>

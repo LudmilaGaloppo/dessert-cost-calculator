@@ -33,9 +33,13 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
       { id: 'cookies', name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120, unit: 'g' }] },
       ...['Triple choco', 'Chips', 'Pistacho'].map((name, index) => ({ id: `flavor-${index}`, name, yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120 * (index + 1), unit: 'g' }] })),
     ] } });
-    if (path === '/api/packaging') return route.fulfill({ json: { packaging: [{ id: 'bag', name: 'Bolsa', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1000, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 0 }] } });
+    if (path === '/api/packaging') return route.fulfill({ json: { packaging: [
+      { id: 'bag', name: 'Bolsa', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1000, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 0 },
+      { id: 'box5', name: 'Caja de 5', kind: 'box', purchaseQuantity: 1, purchasePrice: 100, capacity: 5, capacityUnit: 'unit', stickersPerPackage: 1 },
+      { id: 'box8', name: 'Caja de 8', kind: 'box', purchaseQuantity: 1, purchasePrice: 200, capacity: 8, capacityUnit: 'unit', stickersPerPackage: 2 },
+    ] } });
     if (path === '/api/settings/costs') return route.fulfill({ json: { settings: { hourlyRate, gasDailyAverage: 0, electricityDailyAverage: 0 } } });
-    if (path === '/api/settings/stickers') return route.fulfill({ json: { stickers: { name: null, purchaseQuantity: null, purchasePrice: null } } });
+    if (path === '/api/settings/stickers') return route.fulfill({ json: { stickers: { name: 'Logo', purchaseQuantity: 10, purchasePrice: 50 } } });
     return route.fulfill({ status: 404, json: { message: 'Ruta no simulada.' } });
   });
   await page.goto('/');
@@ -151,12 +155,12 @@ test('conserva el borrador ante errores, reintenta la lectura y protege los camb
   expect(api.errors).toEqual([]);
 });
 
-async function quote(page: Page, salePrice?: number, recipeName = 'Cookies', quantity = 6) {
+async function quote(page: Page, salePrice?: number, recipeName = 'Cookies', quantity = 6, presentation = 'Bolsa') {
   await page.getByRole('button', { name: 'Packaging', exact: true }).click();
-  for (const [id, query] of [['quote-recipe', recipeName], ['quote-packaging', 'Bolsa']]) {
+  for (const [id, query] of [['quote-recipe', recipeName], ['quote-packaging', presentation]]) {
     const input = page.locator('#' + id);
     await input.fill(query);
-    await expect(page.getByRole('option').first()).toBeVisible();
+    await expect(page.getByRole('option', { name: query, exact: true })).toBeVisible();
     await input.press('ArrowDown'); await input.press('Enter');
   }
   await page.getByLabel('3. Cantidad de cookies', { exact: true }).fill(String(quantity));
@@ -400,5 +404,94 @@ test('los pedidos empiezan compactos y se expanden de forma independiente con cl
   await expect(cards.first().locator('.result-breakdown')).toBeHidden();
   await expect(cards.nth(1).locator('.result-breakdown')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(api.errors).toEqual([]);
+});
+
+const includedPresentation = 'Incluido en otro packaging del pedido';
+
+test('tres de pistacho y dos de chips comparten una sola caja y sus stickers', async ({ page }, testInfo) => {
+  const api = await setup(page);
+  await quote(page, 1500, 'Pistacho', 3, 'Caja de 5');
+  await page.getByRole('button', { name: 'Registrar venta al precio manual', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByLabel('Pedido o cliente', { exact: true }).fill('Ana · caja mixta');
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, 500, 'Chips', 2, includedPresentation);
+  await expect(page.getByRole('combobox', { name: 'Packaging del pedido', exact: true })).toHaveValue('0');
+  await expect(page.locator('.result-card')).toContainText(pesos(240));
+  await expect(page.locator('.result-card')).toContainText('El envase y los stickers ya están contabilizados en ese ítem.');
+  await expect(page.locator('.result-card')).toContainText('0 envase(s)');
+  await expect(page.locator('.result-card')).toContainText('0 sticker(s)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('calculo-packaging-incluido.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Agregar al pedido al precio manual', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('2000');
+  await expect(form.getByLabel('Composición del pedido')).toContainText('Incluido en Caja de 5 de Pistacho (sin envase adicional)');
+  await expect(form.getByLabel('Composición del pedido')).toContainText('5 / 5 cookies');
+  await expect(form.getByLabel('Costos calculados de la venta')).toContainText(pesos(735));
+  await expect(form.getByRole('button', { name: 'Quitar cálculo 1: Pistacho', exact: true })).toBeDisabled();
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect.poll(() => api.read()).toHaveLength(1);
+  expect(api.read()[0]).toMatchObject({ revenue: 2000, expenses: 235, laborCost: 500 });
+  expect(api.read()[0].items?.[0]).toMatchObject({ packagingCapacity: 5, expenses: 195 });
+  expect(api.read()[0].items?.[1]).toMatchObject({ packagingIncludedIn: 0, expenses: 40 });
+  await page.reload(); await openProfits(page);
+  const article = page.getByRole('article', { name: 'Ana · caja mixta', exact: true });
+  await article.locator('.profit-group-summary').click();
+  await expect(article).toContainText('Incluido en Caja de 5 de Pistacho');
+  await expect(article).toContainText('5 / 5 cookies');
+  await expect(article).toContainText(pesos(1265));
+  expect(api.errors).toEqual([]);
+});
+
+test('no permite exceder la capacidad total y admite elegir un envase propio como alternativa', async ({ page }) => {
+  const api = await setup(page);
+  await quote(page, undefined, 'Pistacho', 3, 'Caja de 5');
+  await page.getByRole('button', { name: 'Agregar como pedido vendido', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, undefined, 'Chips', 3, includedPresentation);
+  await expect(page.getByRole('alert')).toContainText('tiene 2 lugar(es) libre(s)');
+  await expect(page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true })).toHaveCount(0);
+  await page.getByLabel('3. Cantidad de cookies', { exact: true }).fill('2');
+  await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
+  await page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true }).click();
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, undefined, 'Cookies', 1, includedPresentation);
+  await expect(page.getByRole('alert')).toContainText('tiene 0 lugar(es) libre(s)');
+  const picker = page.locator('#quote-packaging');
+  await picker.fill('Bolsa');
+  await expect(page.getByRole('option', { name: 'Bolsa', exact: true })).toBeVisible();
+  await picker.press('ArrowDown'); await picker.press('Enter');
+  await expect(picker).toHaveValue('Bolsa');
+  await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
+  await page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true }).click();
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(3);
+  expect(api.read()).toEqual([]);
+  expect(api.errors).toEqual([]);
+});
+
+test('al quitar otro ítem se mantiene la caja compartida y los regalos no liberan capacidad', async ({ page }) => {
+  const api = await setup(page);
+  await quote(page, undefined, 'Cookies', 1);
+  await page.getByRole('button', { name: 'Agregar como pedido vendido', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, undefined, 'Pistacho', 3, 'Caja de 5');
+  await page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true }).click();
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, undefined, 'Chips', 2, includedPresentation);
+  await expect(page.getByRole('combobox', { name: 'Packaging del pedido', exact: true })).toHaveValue('1');
+  await page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true }).click();
+  await form.getByRole('button', { name: 'Quitar cálculo 1: Cookies', exact: true }).click();
+  await form.getByRole('button', { name: 'Regalo para el cálculo 2: Chips', exact: true }).click();
+  await expect(form.getByLabel('Composición del pedido')).toContainText('5 / 5 cookies');
+  await expect(form.getByRole('button', { name: 'Quitar cálculo 1: Pistacho', exact: true })).toBeDisabled();
+  await form.getByLabel('Total cobrado (ARS)', { exact: true }).fill('1500');
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect.poll(() => api.read()).toHaveLength(1);
+  expect(api.read()[0].items?.[0]).toMatchObject({ recipeName: 'Pistacho', packagingCapacity: 5 });
+  expect(api.read()[0].items?.[1]).toMatchObject({ recipeName: 'Chips', packagingIncludedIn: 0, isGift: true });
+  expect(api.read()[0]).toMatchObject({ expenses: 235, laborCost: 500 });
   expect(api.errors).toEqual([]);
 });

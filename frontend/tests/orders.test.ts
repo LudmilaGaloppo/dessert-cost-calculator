@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SaleQuoteCost, SoldOrder } from '@dessert-cost/shared';
-import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders } from '../src/utils/orders.js';
+import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderIsOnlyGifts, orderToForm, packagingSpaceLeft, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, validateOrderPackaging } from '../src/utils/orders.js';
 
 const order = (id: string, soldOn: string, revenue = 1000, expenses = 400, laborCost: number | null = 200): SoldOrder => ({ id, name: `Pedido ${id}`, soldOn, revenue, expenses, laborCost });
 
@@ -164,4 +164,43 @@ test('un regalo en un pedido mixto respeta el cobro manual, mientras que regalar
   assert.equal(orderToForm(allGifts).revenue, '0');
   assert.equal(allGifts.revenueOverridden, false);
   assert.equal(allGifts.expenses, 60);
+});
+
+test('varios sabores comparten capacidad sin duplicar packaging y los regalos también ocupan lugar', () => {
+  const owner = orderDraftFromQuote({ ...giftQuote, requestedUnits: 3, quotedCost: 500, laborCost: 300 }, 'Pistacho', 'Caja', 1000, { packagingCapacity: 5 });
+  const included = orderDraftFromQuote({ ...giftQuote, requestedUnits: 2, quotedCost: 220, laborCost: 200 }, 'Chips', 'Caja', 500, { packagingIncludedIn: 0 });
+  const combined = appendOrderDraft(owner, included);
+  assert.equal(combined.expenses, 220);
+  assert.equal(combined.laborCost, 500);
+  assert.equal(combined.items[0].packagingCapacity, 5);
+  assert.equal(combined.items[1].packagingIncludedIn, 0);
+  assert.equal(packagingSpaceLeft(combined.items, 0), 0);
+  assert.equal(packagingSpaceLeft(toggleOrderDraftGift(combined, 1).items, 0), 0);
+  assert.throws(() => appendOrderDraft(combined, included), /admite 5/);
+  assert.throws(() => removeOrderDraftItem(combined, 0), /contiene otros ítems/);
+  assert.equal(packagingSpaceLeft(removeOrderDraftItem(combined, 1).items, 0), 2);
+  const saved = orderInputFromForm({ ...orderToForm(combined), revenue: '1500' }, combined);
+  assert.equal(saved.items?.[1].packagingIncludedIn, 0);
+  assert.equal(saved.items?.[0].packagingCapacity, 5);
+  assert.throws(() => orderInputFromForm(orderToForm(included), included), /ítem anterior/);
+});
+
+test('al quitar otro ítem se conservan las referencias a la caja y se rechazan destinos inválidos', () => {
+  const unrelated = orderDraftFromQuote(giftQuote, 'Otros', 'Bolsa', 100);
+  const owner = orderDraftFromQuote({ ...giftQuote, requestedUnits: 3 }, 'Pistacho', 'Caja', 1000, { packagingCapacity: 5 });
+  const included = orderDraftFromQuote({ ...giftQuote, requestedUnits: 2 }, 'Chips', 'Caja', 500, { packagingIncludedIn: 1 });
+  const combined = appendOrderDraft(appendOrderDraft(unrelated, owner), included);
+  const removed = removeOrderDraftItem(combined, 0);
+  assert.equal(removed.items[1].packagingIncludedIn, 0);
+  assert.equal(packagingSpaceLeft(removed.items, 0), 0);
+  assert.equal(combined.items[2].packagingIncludedIn, 1);
+  const plain = unrelated.items[0];
+  for (const items of [
+    [{ ...plain, packagingIncludedIn: 0 }],
+    [plain, { ...plain, packagingIncludedIn: 0 }],
+    [{ ...plain, packagingCapacity: 5 }, { ...plain, packagingIncludedIn: 1 }],
+    [{ ...plain, packagingCapacity: 5 }, { ...plain, packagingIncludedIn: 0, packagingCapacity: 5 }],
+    [{ ...plain, packagingCapacity: 5 }, { ...plain, packagingIncludedIn: 0 }, { ...plain, packagingIncludedIn: 1 }],
+    [{ ...plain, packagingCapacity: 0 }],
+  ]) assert.throws(() => validateOrderPackaging(items));
 });

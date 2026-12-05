@@ -205,12 +205,31 @@ function calculateOwnProductionCost(recipe: RecipeInput, supplies: readonly Supp
   };
 }
 
-/** Distribuye el costo de la tanda y suma el envase requerido por la presentación elegida. */
-export function calculateSaleQuoteCost(recipe: RecipeInput, production: ProductionCost, packaging: Packaging, stickers: StickerSettings, requestedUnits: number): SaleQuoteCost {
+/** Distribuye la producción de una tanda a la cantidad de cookies elegida. */
+function calculateSaleProductsCost(recipe: RecipeInput, production: ProductionCost, requestedUnits: number) {
   requireNumber(requestedUnits, 'La cantidad solicitada', true);
   if (!Number.isInteger(requestedUnits)) throw new RangeError('La cantidad de cookies debe ser un número entero.');
   if (recipe.yieldUnit !== 'unit') throw new RangeError('La receta debe tener rendimiento expresado en unidades.');
   requireNumber(recipe.yieldQuantity, 'El rendimiento', true);
+  const unitProductionCost = production.productionSubtotal / recipe.yieldQuantity;
+  const productsCost = unitProductionCost * requestedUnits;
+  const laborCost = production.totalLaborCost === null ? null : production.totalLaborCost / recipe.yieldQuantity * requestedUnits;
+  requireNumber(unitProductionCost, 'El costo unitario de producción');
+  requireNumber(productsCost, 'El costo de los productos');
+  if (laborCost !== null) requireNumber(laborCost, 'La remuneración por trabajo propio');
+  return { requestedUnits, unitProductionCost, productsCost, laborCost };
+}
+
+/** El envase y los stickers ya están contabilizados en otra línea del pedido. */
+export function calculateSaleCostInSharedPackaging(recipe: RecipeInput, production: ProductionCost, requestedUnits: number): SaleQuoteCost {
+  const products = calculateSaleProductsCost(recipe, production, requestedUnits);
+  const missingInputs = [...production.missingInputs];
+  return { ...products, packageCount: 0, unitPackagingCost: 0, containersCost: 0, stickerCount: 0, stickerCost: 0, packagingCost: 0, quotedCost: products.productsCost, isPartial: missingInputs.length > 0, missingInputs };
+}
+
+/** Distribuye el costo de la tanda y suma el envase requerido por la presentación elegida. */
+export function calculateSaleQuoteCost(recipe: RecipeInput, production: ProductionCost, packaging: Packaging, stickers: StickerSettings, requestedUnits: number): SaleQuoteCost {
+  const { unitProductionCost, productsCost, laborCost } = calculateSaleProductsCost(recipe, production, requestedUnits);
   requireNumber(packaging.purchaseQuantity, 'La cantidad de envases comprada', true);
   requireNumber(packaging.purchasePrice, 'El precio de los envases');
   requireNumber(packaging.capacity, 'La capacidad del envase', true);
@@ -221,10 +240,6 @@ export function calculateSaleQuoteCost(recipe: RecipeInput, production: Producti
   if (packaging.kind === 'individual' && packaging.capacity !== 1) throw new RangeError('Un envase individual debe tener capacidad para una unidad.');
   if (packaging.kind !== 'box' && packaging.kind !== 'individual') throw new RangeError('El tipo de envase no es válido.');
   const packageCount = packaging.kind === 'individual' ? requestedUnits : 1;
-  const unitProductionCost = production.productionSubtotal / recipe.yieldQuantity;
-  const productsCost = unitProductionCost * requestedUnits;
-  const laborCost = production.totalLaborCost === null ? null : production.totalLaborCost / recipe.yieldQuantity * requestedUnits;
-  if (laborCost !== null) requireNumber(laborCost, 'La remuneración por trabajo propio');
   const unitPackagingCost = packaging.purchasePrice / packaging.purchaseQuantity;
   const containersCost = unitPackagingCost * packageCount;
   const stickerCount = packageCount * packaging.stickersPerPackage;

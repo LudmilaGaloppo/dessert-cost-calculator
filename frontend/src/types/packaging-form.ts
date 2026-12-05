@@ -11,4 +11,5 @@ export interface QuoteFormValues {
   recipeId: string;
   packagingId: string;
   requestedUnits: string;
+  includedIn: string;
 }

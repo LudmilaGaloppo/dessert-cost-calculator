@@ -37,15 +37,16 @@ export function orderInputFromForm(values: OrderFormValues, costs: OrderCostSnap
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('El pedido debe conservar costos válidos del cálculo de la venta.');
   }
   const snapshot = costs.items ? orderCostsFromItems(costs.items) : costs;
+  if (snapshot.items) validateOrderPackaging(snapshot.items);
   const revenue = parseDecimal(values.revenue, 'el importe cobrado');
   if (orderIsOnlyGifts(snapshot.items) && revenue !== 0) throw new Error('Un pedido compuesto solo por regalos debe tener total cobrado cero.');
   return { name, soldOn: values.soldOn, revenue, expenses: snapshot.expenses, laborCost: snapshot.laborCost, ...(snapshot.items ? { items: snapshot.items.map((item) => ({ ...item })) } : {}) };
 }
 
 /** Transfiere una cotización completa sin redondear ni volver a pedir sus costos. */
-export function orderDraftFromQuote(cost: SaleQuoteCost, recipeName: string, packagingName: string, revenue: number | null = null): SoldOrderDraft {
+export function orderDraftFromQuote(cost: SaleQuoteCost, recipeName: string, packagingName: string, revenue: number | null = null, packaging: Pick<SoldOrderItem, 'packagingCapacity' | 'packagingIncludedIn'> = {}): SoldOrderDraft {
   if (cost.isPartial || cost.laborCost === null) throw new Error('Completá los costos de la venta antes de agregarla como pedido.');
-  const item: SoldOrderItem = { recipeName, packagingName, quantity: cost.requestedUnits, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost };
+  const item: SoldOrderItem = { recipeName, packagingName, quantity: cost.requestedUnits, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost, ...(packaging.packagingCapacity === undefined ? {} : { packagingCapacity: packaging.packagingCapacity }), ...(packaging.packagingIncludedIn === undefined ? {} : { packagingIncludedIn: packaging.packagingIncludedIn }) };
   return { name: `${cost.requestedUnits} cookies de ${recipeName} · ${packagingName}`.slice(0, 120), soldOn: calendarDateKey(new Date()), revenue, ...orderCostsFromItems([item]), items: [item], quotePrices: [revenue] };
 }
 
@@ -55,6 +56,31 @@ export function orderCostsFromItems(items: readonly SoldOrderItem[]): OrderCostS
   const laborCost = items.reduce((sum, item) => sum + item.laborCost, 0);
   if (!Number.isFinite(expenses) || !Number.isFinite(laborCost)) throw new Error('Los costos totales del pedido deben ser finitos.');
   return { expenses, laborCost, items };
+}
+
+/** Los regalos también ocupan lugar en la misma caja. */
+export function packagingSpaceLeft(items: readonly SoldOrderItem[], index: number): number {
+  const owner = items[index];
+  if (!owner || owner.packagingIncludedIn !== undefined || owner.packagingCapacity === undefined || !Number.isInteger(owner.packagingCapacity) || owner.packagingCapacity <= 0) {
+    throw new Error('Elegí una caja propia de un ítem anterior con capacidad conocida.');
+  }
+  const used = owner.quantity + items.reduce((sum, item) => sum + (item.packagingIncludedIn === index ? item.quantity : 0), 0);
+  return owner.packagingCapacity - used;
+}
+
+export function validateOrderPackaging(items: readonly SoldOrderItem[]): void {
+  for (const [index, item] of items.entries()) {
+    const parent = item.packagingIncludedIn;
+    if (parent !== undefined) {
+      if (item.packagingCapacity !== undefined || !Number.isInteger(parent) || parent < 0 || parent >= index) throw new Error('El packaging incluido debe referenciar una caja propia de un ítem anterior.');
+      packagingSpaceLeft(items, parent);
+    }
+  }
+  for (const [index, item] of items.entries()) {
+    if (item.packagingCapacity === undefined) continue;
+    const free = packagingSpaceLeft(items, index);
+    if (free < 0) throw new Error(`La caja “${item.packagingName}” admite ${item.packagingCapacity} cookies y se asignaron ${item.packagingCapacity - free}. Elegí otra presentación.`);
+  }
 }
 
 /** Guarda también campos todavía incompletos al volver a la calculadora. */
@@ -77,13 +103,18 @@ function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[]
 /** Suma cálculos a una única venta, conservando cliente, fecha y cobro final personalizado. */
 export function appendOrderDraft(draft: SoldOrderDraft, addition: SoldOrderDraft): SoldOrderDraft {
   const next = updateDraftItems(draft, [...draft.items, ...addition.items], [...draft.quotePrices, ...addition.quotePrices]);
+  validateOrderPackaging(next.items);
   const name = 'Pedido de cookies';
   return { ...next, name, ...(next.formValues ? { formValues: { ...next.formValues, name: next.formValues.name === draft.name ? name : next.formValues.name } } : {}) };
 }
 
 export function removeOrderDraftItem(draft: SoldOrderDraft, index: number): SoldOrderDraft {
   if (!Number.isInteger(index) || index < 0 || index >= draft.items.length) throw new Error('El cálculo no existe.');
-  return updateDraftItems(draft, draft.items.filter((_item, position) => position !== index), draft.quotePrices.filter((_price, position) => position !== index));
+  if (draft.items.some((item) => item.packagingIncludedIn === index)) throw new Error('Este packaging contiene otros ítems. Quitá primero los ítems incluidos en él.');
+  const items = draft.items.filter((_item, position) => position !== index).map((item) => item.packagingIncludedIn !== undefined && item.packagingIncludedIn > index ? { ...item, packagingIncludedIn: item.packagingIncludedIn - 1 } : item);
+  const next = updateDraftItems(draft, items, draft.quotePrices.filter((_price, position) => position !== index));
+  validateOrderPackaging(next.items);
+  return next;
 }
 
 /** Regalar elimina el precio de venta de la suma, pero conserva ingredientes, packaging y trabajo. */

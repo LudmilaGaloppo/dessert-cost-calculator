@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertQuantity, calculateIngredientCost, calculateProductionCost, calculateRecipeIngredients, calculateSaleQuoteCost } from '../src/domain/costs.js';
+import { convertQuantity, calculateIngredientCost, calculateProductionCost, calculateRecipeIngredients, calculateSaleCostInSharedPackaging, calculateSaleQuoteCost } from '../src/domain/costs.js';
 import type { Packaging, RecipeInput, Supply, RecipeIngredient, Unit } from '@dessert-cost/shared';
 
 const flour: Supply = Object.freeze({ id: 'flour', name: 'Harina', purchaseQuantity: 2.5, purchaseUnit: 'kg', purchasePrice: 6000 });
@@ -147,4 +147,24 @@ test('la tarifa cero calcula mano de obra cero y se distingue de una tarifa pend
   for (const hourlyRate of [-1, NaN, Infinity]) {
     assert.throws(() => calculateProductionCost(recipe, [flour], { ...settings, hourlyRate }), /valor de la hora/i);
   }
+});
+
+test('tres cookies en caja y dos incluidas en esa caja suman una sola caja y un solo sticker', () => {
+  const recipe: RecipeInput = { name: 'Pistacho', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [ingredient] };
+  const production = calculateProductionCost(recipe, [flour], { hourlyRate: 5000, gasDailyAverage: null, electricityDailyAverage: null });
+  const box: Packaging = { id: 'box', name: 'Caja', kind: 'box', purchaseQuantity: 4, purchasePrice: 4800, capacity: 5, capacityUnit: 'unit', stickersPerPackage: 1 };
+  const first = calculateSaleQuoteCost(recipe, production, box, { name: 'Sticker', purchaseQuantity: 80, purchasePrice: 28000 }, 3);
+  const original = structuredClone(production);
+  const second = calculateSaleCostInSharedPackaging({ ...recipe, name: 'Chips' }, production, 2);
+  assert.equal(first.quotedCost, 5525);
+  assert.equal(second.quotedCost, 2650);
+  assert.equal(second.laborCost, 2500);
+  assert.deepEqual([second.packageCount, second.containersCost, second.stickerCount, second.stickerCost, second.packagingCost], [0, 0, 0, 0, 0]);
+  assert.equal(first.quotedCost + second.quotedCost, 8175);
+  assert.deepEqual(production, original);
+  const partial = calculateProductionCost(recipe, [flour], { hourlyRate: null, gasDailyAverage: null, electricityDailyAverage: null });
+  assert.deepEqual(calculateSaleCostInSharedPackaging(recipe, partial, 2).missingInputs, ['valor de la hora']);
+  assert.equal(calculateSaleCostInSharedPackaging(recipe, partial, 2).isPartial, true);
+  for (const quantity of [0, -1, 1.5, Infinity]) assert.throws(() => calculateSaleCostInSharedPackaging(recipe, production, quantity));
+  assert.throws(() => calculateSaleCostInSharedPackaging({ ...recipe, yieldUnit: 'g' }, production, 2));
 });
