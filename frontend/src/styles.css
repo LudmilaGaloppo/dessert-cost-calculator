@@ -143,6 +143,37 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .scope-note h2 { font-size: 1rem; margin: 0 0 10px; }
 .scope-note p { line-height: 1.7; color: var(--muted-foreground); font-size: .9rem; margin: 0; }
 .page-footer { text-align: center; margin-top: 36px; color: var(--muted-foreground); font-size: .85rem; }
+.profits-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 26px; align-items: start; }
+.profits-report { min-width: 0; }
+.profit-editor { position: sticky; top: 24px; }
+.profit-periods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.profit-periods button { padding-left: 8px; padding-right: 8px; }
+.profit-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 22px 0; }
+.profit-summary > div { padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: white; min-width: 0; }
+.profit-summary .profit-summary-main { background: var(--secondary); border-color: #e6cfd8; }
+.profit-summary dt { font-size: .8rem; color: #69565f; line-height: 1.5; }
+.profit-summary dd { margin: 10px 0 0; font-size: clamp(1.2rem, 2.3vw, 1.7rem); font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.profit-summary small { display: block; margin-top: 8px; color: var(--muted-foreground); }
+.profit-groups { display: grid; gap: 16px; }
+.profit-group-heading { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
+.profit-group-heading > div { min-width: 0; }
+.profit-group h3 { margin: 0; overflow-wrap: anywhere; }
+.profit-group-heading p, .profit-order-row p { color: var(--muted-foreground); font-size: .8rem; line-height: 1.5; margin: 8px 0 0; }
+.profit-group-amount { text-align: right; }
+.profit-group-amount span { display: block; font-size: .75rem; color: var(--muted-foreground); }
+.profit-group-amount strong { display: block; margin-top: 4px; color: var(--primary); font-size: 1.3rem; overflow-wrap: anywhere; }
+.profit-group .result-breakdown { font-size: .85rem; }
+.profit-loss, .profit-group-amount .profit-loss { color: #a13243; }
+.profit-preview { padding: 18px; background: var(--secondary); border-radius: 12px; }
+.profit-preview p { font-size: .8rem; line-height: 1.6; margin: 0; color: #69565f; }
+.profit-preview strong { display: block; font-size: 1.65rem; margin: 8px 0; overflow-wrap: anywhere; }
+.profit-order-details summary { cursor: pointer; color: var(--primary); padding: 10px 0; font-size: .9rem; font-weight: 600; }
+.profit-order-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0; border-top: 1px solid var(--border); }
+.profit-order-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.profit-order-row .form-actions { flex-wrap: nowrap; gap: 0; }
+.profit-order-row button { padding-left: 10px; padding-right: 10px; }
+@media (max-width: 960px) { .profits-layout { grid-template-columns: 1fr; } .profit-editor { position: static; } }
+@media (max-width: 520px) { .profit-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .profit-summary > div { padding: 16px; } .profit-group-heading { flex-wrap: wrap; } .profit-group-amount { text-align: left; } }
 .sale-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0 0 26px; padding: 0; color: #71636c; font-size: .85rem; }
 .sale-steps li { display: flex; align-items: center; gap: 8px; }
 .sale-steps span { display: grid; place-items: center; width: 26px; height: 26px; background: var(--secondary); border-radius: 50%; color: var(--primary); font-weight: 650; }

@@ -28,7 +28,7 @@ function ProfitBreakdown({ result }: { result: SaleProfit }) {
 }
 
 /** Simula precios para la cotización actual con un porcentaje o con un precio manual independiente. */
-export default function SalePriceCalculator({ cost }: { cost: SaleQuoteCost }) {
+export default function SalePriceCalculator({ cost, onRecordSale }: { cost: SaleQuoteCost; onRecordSale: (salePrice: number) => void }) {
   const suggestedForm = useForm<SuggestedPriceForm>({ defaultValues: { percentage: '', basis: 'markup' } });
   const manualForm = useForm<ManualPriceForm>({ defaultValues: { salePrice: '' } });
   const [suggested, setSuggested] = useState<SaleProfit | null>(null);
@@ -84,6 +84,7 @@ export default function SalePriceCalculator({ cost }: { cost: SaleQuoteCost }) {
         <p className="decimal-help">Precio sugerido{cost.isPartial ? ' provisorio' : ''}</p>
         <p className="result-amount">{pesos.format(suggested.salePrice)}</p>
         <ProfitBreakdown result={suggested} />
+        <Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(suggested.salePrice)}>Registrar venta al precio sugerido</Button>
       </>}</div>
     </form>
     <form className="nested-card" onSubmit={manualForm.handleSubmit(evaluateManualPrice)} onChange={clearManual} noValidate aria-label="Evaluar precio manual">
@@ -93,8 +94,8 @@ export default function SalePriceCalculator({ cost }: { cost: SaleQuoteCost }) {
       </label>
       {manualForm.formState.errors.salePrice && <span id="manual-sale-price-error" className="field-error" role="alert">{manualForm.formState.errors.salePrice.message}</span>}
       <Button type="submit" variant="outline" className="save-button">Calcular ganancia</Button>
-      <div aria-live="polite">{manual && <ProfitBreakdown result={manual} />}</div>
+      <div aria-live="polite">{manual && <><ProfitBreakdown result={manual} /><Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(manual.salePrice)}>Registrar venta al precio manual</Button></>}</div>
     </form>
-    </div><p className="result-footnote">La ganancia total para vos es la venta menos ingredientes, energía y packaging: incluye la remuneración por tu trabajo. El excedente y los porcentajes descuentan esa remuneración. El precio sugerido sigue contemplando tu tarifa para ayudarte a cubrirla. Los importes se muestran con dos decimales, sin redondear a múltiplos. Esta simulación no se guarda.</p>
+    </div><p className="result-footnote">La ganancia total para vos es la venta menos ingredientes, energía y packaging: incluye la remuneración por tu trabajo. El excedente y los porcentajes descuentan esa remuneración. El precio sugerido sigue contemplando tu tarifa para ayudarte a cubrirla. Los importes se muestran con dos decimales, sin redondear a múltiplos. Esta simulación no se guarda. Cuando la venta esté realizada, podés llevarla a Ganancias para revisar y guardar el pedido. Completá todos los costos pendientes para habilitar el registro.</p>
   </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { CostSettings, Packaging, Recipe, SaleQuoteCost, StickerSettings, Supply } from '@dessert-cost/shared';
+import { orderDraftFromQuote, type SoldOrderDraft } from '../utils/orders';
 import type { PackagingFormValues, QuoteFormValues } from '../types/packaging-form';
 import { emptyPackagingForm, packagingInputFromForm, packagingToForm } from '../utils/packaging-form';
 import { parseDecimal, validateDecimalField } from '../utils/ingredient-form';
@@ -31,7 +32,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 /** Administra envases, stickers y el costo de una cantidad de cookies. */
-export default function PackagingCalculator() {
+export default function PackagingCalculator({ onRecordSale }: { onRecordSale: (draft: SoldOrderDraft) => void }) {
   const packagingForm = useForm<PackagingFormValues>({ defaultValues: emptyPackagingForm() });
   const stickerForm = useForm<StickerFormValues>({ defaultValues: { name: '', purchaseQuantity: '', purchasePrice: '' } });
   const quoteForm = useForm<QuoteFormValues>({ defaultValues: { recipeId: '', packagingId: '', requestedUnits: '' } });
@@ -176,6 +177,13 @@ export default function PackagingCalculator() {
     finally { requestInProgress.current = false; setBusy(false); }
   }
 
+  /** Lleva el cálculo al pedido; la simulación se conserva en sus importes, sin recargar costos. */
+  function recordQuote(salePrice: number | null = null) {
+    if (!result || result.cost.isPartial) return;
+    const draft = orderDraftFromQuote(result.cost, `${result.cost.requestedUnits} cookies de ${result.recipeName} · ${result.packagingName}`, salePrice);
+    requestDiscard(() => onRecordSale(draft), packagingForm.formState.isDirty || stickerForm.formState.isDirty);
+  }
+
   return <main id="main" tabIndex={-1}>
     <div className="page-heading"><p className="eyebrow">PACKAGING Y VENTA</p><h1>Una presentación, tu precio.</h1><p>Elegí cómo vas a vender tus cookies y conocé cuánto queda para vos.</p></div>
     <Tabs defaultValue="sale" className="packaging-tabs">
@@ -196,10 +204,11 @@ export default function PackagingCalculator() {
           </fieldset></form>
           <section className="result-card" aria-live="polite"><p className="eyebrow">COSTO DE ESTA VENTA</p>{result ? <><h2 className="result-amount">{pesos.format(result.cost.quotedCost)}</h2><p className="result-description">{result.cost.requestedUnits} cookies de {result.recipeName} · {result.packagingName}</p>
             <dl className="result-breakdown"><div><dt>Productos, incluido tu trabajo</dt><dd>{pesos.format(result.cost.productsCost)}</dd></div><div><dt>{result.cost.packageCount} envase(s)</dt><dd>{pesos.format(result.cost.containersCost)}</dd></div><div><dt>{result.cost.stickerCount} sticker(s)</dt><dd>{result.cost.stickerCost === null ? 'Pendiente' : pesos.format(result.cost.stickerCost)}</dd></div><div><dt>Packaging total</dt><dd>{pesos.format(result.cost.packagingCost)}</dd></div></dl>
-            {result.cost.isPartial && <p className="pending-cost" role="status">Falta completar: {result.cost.missingInputs.join(' y ')}. El costo es parcial.</p>}<p className="result-footnote">Ahora elegí un precio para conocer tu ganancia total, incluida la remuneración por tu trabajo.</p>
+            {result.cost.isPartial && <p className="pending-cost" role="status">Falta completar: {result.cost.missingInputs.join(' y ')}. El costo es parcial.</p>}<p className="result-footnote">Podés usar este cálculo para registrar una venta realizada. Sus costos y tu remuneración se completan automáticamente.</p>
+            <Button type="button" className="save-button" disabled={busy || result.cost.isPartial} onClick={() => recordQuote()}>Agregar como pedido vendido</Button>
           </> : <><h2 className="result-placeholder">De tu receta a la venta.</h2><p className="result-description">Completá receta, presentación y cantidad para pasar al precio y la ganancia.</p></>}</section>
         </div>
-        {result && <SalePriceCalculator cost={result.cost} />}
+        {result && <SalePriceCalculator cost={result.cost} onRecordSale={recordQuote} />}
         <section className="scope-note"><h2>El packaging de cada venta</h2><p>Una bolsa y sus stickers por cookie individual. Una caja y sus stickers para cualquier cantidad que no supere su capacidad.</p></section>
       </TabsContent>
       <TabsContent value="catalog" keepMounted>
