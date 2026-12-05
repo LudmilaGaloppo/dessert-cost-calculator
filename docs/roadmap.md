@@ -11,6 +11,7 @@ Este documento reúne las líneas de evolución del producto. No establece fecha
 - Configuración general de trabajo y energía.
 - Cotización por cantidad de unidades, envase y stickers.
 - Sugerencia de precios y evaluación de ganancia total y excedente.
+- Registro de pedidos vendidos con costos históricos y resúmenes de ganancias por pedido, día, semana y mes.
 - Interfaz compartida con lectura, edición y protección de cambios.
 - API modular NestJS con DTOs y persistencia Mongoose.
 - Pruebas de dominio, HTTP, integración con MongoDB e interfaz.
@@ -44,7 +45,7 @@ Este documento reúne las líneas de evolución del producto. No establece fecha
 ## Operación y acceso
 
 - Registrar elaboraciones y movimientos de existencias.
-- Gestionar pedidos y reportes.
+- Ampliar la gestión de pedidos con estados pendientes, entregas y reportes adicionales.
 - Evaluar autenticación, separación de datos por cuenta y despliegue para uso compartido.
 
 ## Criterios de implementación

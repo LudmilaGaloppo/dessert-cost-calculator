@@ -7,6 +7,7 @@ Referencia técnica de DessertCostCalculator: reglas de cálculo, modelo de dato
 - [Alcance y límites actuales](alcance.md).
 - [Roadmap](roadmap.md).
 - [Calendario y notas](14-calendario-y-notas.md).
+- [Pedidos vendidos y ganancias](15-pedidos-y-ganancias.md).
 
 ## Dominio y cálculos
 

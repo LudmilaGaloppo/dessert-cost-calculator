@@ -17,7 +17,9 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 | Packaging | Envases individuales o cajas con capacidad y stickers configurables |
 | Venta | Cotización por cantidad de unidades y presentación elegida |
 | Precios | Sugerencia por recargo o margen y evaluación de un precio manual |
-| Persistencia | Catálogos, recetas y configuración general |
+| Pedidos vendidos | Registro desde una venta calculada, con gastos y remuneración automáticos; confirmación del pedido, fecha y cobro |
+| Ganancias | Historial por pedido, día, semana de lunes a domingo y mes, con filtros inclusivos de fechas |
+| Persistencia | Catálogos, recetas, configuración general, notas y pedidos vendidos con importes históricos |
 | Interfaz | Lectura y edición consistentes, búsqueda con teclado y protección de cambios pendientes |
 | Calendario | Agenda mensual, notas por fecha y notas generales, colores, notas fijadas y CRUD persistido |
 
@@ -38,6 +40,8 @@ La descripción de cada fórmula está en [costo proporcional](01-insumos-y-cost
 ## Límites actuales
 
 La cotización con packaging requiere rendimiento expresado en unidades. Una venta en caja utiliza una sola caja y rechaza cantidades superiores a su capacidad. Las simulaciones no se guardan como presupuestos históricos.
+
+Los [pedidos vendidos](15-pedidos-y-ganancias.md) conservan importes independientes de los precios actuales. El registro reutiliza los costos completos de la calculadora, que contempla venta directa. No se gestionan estados de pedidos pendientes ni se incorporan comisiones o impuestos adicionales.
 
 El cálculo de energía distribuye promedios diarios y no mide consumos técnicos. La simulación de precios corresponde a venta directa y no incorpora automáticamente comisiones, impuestos ni otros gastos no modelados.
 

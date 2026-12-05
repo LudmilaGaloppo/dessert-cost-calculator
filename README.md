@@ -12,6 +12,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 - **Packaging:** catálogo de bolsas y cajas, capacidad por envase y costo de stickers, aplicados a la cantidad elegida para la venta.
 - **Simulación de precios:** sugerencias por recargo sobre costo o margen sobre venta, y evaluación de un precio manual.
 - **Ganancia desglosada:** diferencia entre la ganancia total para quien elabora, la remuneración por su trabajo y el excedente posterior.
+- **Pedidos vendidos y ganancias:** registro desde el costo de una venta calculada, con gastos y remuneración automáticos. Solo se confirma el pedido, la fecha y el cobro; incluye costos históricos, edición y eliminación, filtros de fechas y resúmenes por pedido, día, semana y mes.
 - **Interfaz adaptable:** búsqueda en catálogos, navegación con teclado, vistas de lectura y edición, y protección de cambios sin guardar.
 
 Los datos faltantes se identifican como pendientes y los cálculos incompletos se muestran como parciales. La aplicación distingue un valor pendiente de un cero explícito.
@@ -102,7 +103,7 @@ npm run start:api
 
 ## Estado del proyecto
 
-Aplicación en desarrollo con ejecución local y persistencia en MongoDB. Los catálogos, las recetas y la configuración se guardan; las simulaciones de venta se calculan en pantalla.
+Aplicación en desarrollo con ejecución local y persistencia en MongoDB. Se guardan catálogos, recetas, configuración, notas y pedidos vendidos; las simulaciones de venta se calculan en pantalla y pueden trasladarse al registro de una venta realizada.
 
 ## Documentación
 
