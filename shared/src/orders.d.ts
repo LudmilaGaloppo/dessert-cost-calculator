@@ -11,6 +11,8 @@ export interface SoldOrderItem {
   packagingCapacity?: number;
   /** Índice (desde cero) de una línea anterior cuya caja contiene también estas cookies. */
   packagingIncludedIn?: number;
+  /** Precio evaluado para toda la línea, antes de marcar regalos o ajustar el cobro final. */
+  evaluatedPrice?: number;
 }
 
 /** Venta realizada. Los importes totales quedan congelados, sin referencias al catálogo. */

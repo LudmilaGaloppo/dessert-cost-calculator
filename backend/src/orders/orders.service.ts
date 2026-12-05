@@ -8,7 +8,7 @@ import { validateOrderPackaging } from './order-packaging.js';
 
 function toOrder(document: SoldOrder & { _id: { toString(): string } }): OrderData {
   return { id: document._id.toString(), name: document.name, soldOn: document.soldOn, revenue: document.revenue, expenses: document.expenses, laborCost: document.laborCost ?? null,
-    ...(document.items ? { items: document.items.map(({ recipeName, packagingName, quantity, expenses, laborCost, isGift, packagingCapacity, packagingIncludedIn }) => ({ recipeName, packagingName, quantity, expenses, laborCost, ...(isGift === undefined ? {} : { isGift }), ...(packagingCapacity === undefined ? {} : { packagingCapacity }), ...(packagingIncludedIn === undefined ? {} : { packagingIncludedIn }) })) } : {}),
+    ...(document.items ? { items: document.items.map(({ recipeName, packagingName, quantity, expenses, laborCost, isGift, packagingCapacity, packagingIncludedIn, evaluatedPrice }) => ({ recipeName, packagingName, quantity, expenses, laborCost, ...(isGift === undefined ? {} : { isGift }), ...(packagingCapacity === undefined ? {} : { packagingCapacity }), ...(packagingIncludedIn === undefined ? {} : { packagingIncludedIn }), ...(evaluatedPrice === undefined ? {} : { evaluatedPrice }) })) } : {}),
   };
 }
 

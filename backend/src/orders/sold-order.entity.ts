@@ -20,6 +20,8 @@ export class SoldOrderItem implements ItemData {
   packagingCapacity?: number;
   @Prop({ type: Number, default: undefined, min: 0, validate: Number.isInteger })
   packagingIncludedIn?: number;
+  @Prop({ type: Number, default: undefined, min: 0 })
+  evaluatedPrice?: number;
 }
 const SoldOrderItemSchema = SchemaFactory.createForClass(SoldOrderItem);
 

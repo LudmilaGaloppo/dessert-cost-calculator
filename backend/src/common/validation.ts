@@ -3,6 +3,7 @@ import type { TransformFnParams } from 'class-transformer';
 import type { ValidationError } from 'class-validator';
 
 const fieldLabels: Record<string, string> = {
+  evaluatedPrice: 'El precio evaluado del producto',
   packagingCapacity: 'La capacidad de la caja', packagingIncludedIn: 'El packaging compartido',
   isGift: 'El regalo',
   items: 'Los cálculos del pedido', recipeName: 'La receta', packagingName: 'La presentación',

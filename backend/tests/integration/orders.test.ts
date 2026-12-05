@@ -60,8 +60,8 @@ test('MongoDB conserva los importes históricos y permite recuperar, editar y el
   assert.equal(persisted?.expenses, 461.5);
   assert.equal(persisted?.laborCost, 1600);
   const sharedItems = [
-    { recipeName: 'Pistacho', packagingName: 'Caja de 5', quantity: 3, expenses: 195, laborCost: 300, packagingCapacity: 5 },
-    { recipeName: 'Chips', packagingName: 'Caja de 5', quantity: 2, expenses: 40, laborCost: 200, packagingIncludedIn: 0 },
+    { recipeName: 'Pistacho', packagingName: 'Caja de 5', quantity: 3, expenses: 195, laborCost: 300, packagingCapacity: 5, evaluatedPrice: 1500 },
+    { recipeName: 'Chips', packagingName: 'Caja de 5', quantity: 2, expenses: 40, laborCost: 200, packagingIncludedIn: 0, evaluatedPrice: 500 },
   ];
   const sharedResponse = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...input, items: sharedItems }) });
   assert.equal(sharedResponse.status, 201);
@@ -75,4 +75,13 @@ test('MongoDB conserva los importes históricos y permite recuperar, editar y el
   assert.equal(sharedStored?.expenses, 235);
   assert.equal(sharedStored?.items[0].packagingCapacity, 5);
   assert.equal(sharedStored?.items[1].packagingIncludedIn, 0);
+  assert.equal(sharedStored?.items[1].evaluatedPrice, 500);
+  const giftEditResponse = await fetch(url + '/' + shared.id, { method: 'PUT', headers, body: JSON.stringify({ ...shared, revenue: 1500, items: [sharedItems[0], { ...sharedItems[1], isGift: true }] }) });
+  assert.equal(giftEditResponse.status, 200);
+  const { order: giftEdit } = await giftEditResponse.json() as { order: SoldOrder };
+  assert.equal(giftEdit.id, shared.id);
+  assert.equal(giftEdit.expenses, 235);
+  const giftStored = await connection.collection('sold_orders').findOne({ _id: new mongoose.Types.ObjectId(shared.id) });
+  assert.equal(giftStored?.items[1].isGift, true);
+  assert.equal(giftStored?.items[1].evaluatedPrice, 500);
 });
