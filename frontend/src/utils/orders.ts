@@ -37,7 +37,9 @@ export function orderInputFromForm(values: OrderFormValues, costs: OrderCostSnap
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('El pedido debe conservar costos válidos del cálculo de la venta.');
   }
   const snapshot = costs.items ? orderCostsFromItems(costs.items) : costs;
-  return { name, soldOn: values.soldOn, revenue: parseDecimal(values.revenue, 'el importe cobrado'), expenses: snapshot.expenses, laborCost: snapshot.laborCost, ...(snapshot.items ? { items: snapshot.items.map((item) => ({ ...item })) } : {}) };
+  const revenue = parseDecimal(values.revenue, 'el importe cobrado');
+  if (orderIsOnlyGifts(snapshot.items) && revenue !== 0) throw new Error('Un pedido compuesto solo por regalos debe tener total cobrado cero.');
+  return { name, soldOn: values.soldOn, revenue, expenses: snapshot.expenses, laborCost: snapshot.laborCost, ...(snapshot.items ? { items: snapshot.items.map((item) => ({ ...item })) } : {}) };
 }
 
 /** Transfiere una cotización completa sin redondear ni volver a pedir sus costos. */
@@ -60,10 +62,16 @@ export function captureOrderDraft(draft: SoldOrderDraft, values: OrderFormValues
   return { ...draft, formValues: { ...values }, revenueOverridden: draft.revenueOverridden || values.revenue !== (draft.revenue === null ? '' : String(draft.revenue)) };
 }
 
+export function orderIsOnlyGifts(items?: readonly SoldOrderItem[]): boolean {
+  return Boolean(items?.length && items.every((item) => item.isGift));
+}
+
 function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[], quotePrices: readonly (number | null)[]): SoldOrderDraft {
-  const revenue = quotePrices.every((price) => price !== null) ? quotePrices.reduce<number>((sum, price) => sum + (price ?? 0), 0) : null;
-  const formValues = draft.formValues ? { ...draft.formValues, revenue: draft.revenueOverridden ? draft.formValues.revenue : revenue === null ? '' : String(revenue) } : undefined;
-  return { ...draft, ...orderCostsFromItems(items), items, quotePrices, revenue, ...(formValues ? { formValues } : {}) };
+  const paidPrices = quotePrices.filter((_price, index) => !items[index].isGift);
+  const revenue = paidPrices.every((price) => price !== null) ? paidPrices.reduce<number>((sum, price) => sum + (price ?? 0), 0) : null;
+  const revenueOverridden = !orderIsOnlyGifts(items) && draft.revenueOverridden;
+  const formValues = draft.formValues ? { ...draft.formValues, revenue: revenueOverridden ? draft.formValues.revenue : revenue === null ? '' : String(revenue) } : undefined;
+  return { ...draft, ...orderCostsFromItems(items), items, quotePrices, revenue, revenueOverridden, ...(formValues ? { formValues } : {}) };
 }
 
 /** Suma cálculos a una única venta, conservando cliente, fecha y cobro final personalizado. */
@@ -76,6 +84,12 @@ export function appendOrderDraft(draft: SoldOrderDraft, addition: SoldOrderDraft
 export function removeOrderDraftItem(draft: SoldOrderDraft, index: number): SoldOrderDraft {
   if (!Number.isInteger(index) || index < 0 || index >= draft.items.length) throw new Error('El cálculo no existe.');
   return updateDraftItems(draft, draft.items.filter((_item, position) => position !== index), draft.quotePrices.filter((_price, position) => position !== index));
+}
+
+/** Regalar elimina el precio de venta de la suma, pero conserva ingredientes, packaging y trabajo. */
+export function toggleOrderDraftGift(draft: SoldOrderDraft, index: number): SoldOrderDraft {
+  if (!Number.isInteger(index) || index < 0 || index >= draft.items.length) throw new Error('El cálculo no existe.');
+  return updateDraftItems(draft, draft.items.map((item, position) => position === index ? { ...item, isGift: !item.isGift } : item), draft.quotePrices);
 }
 
 /** La ganancia incluye el trabajo propio; si falta valorarlo, el excedente permanece pendiente. */

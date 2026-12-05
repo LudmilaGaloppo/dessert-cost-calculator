@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { Pencil, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react';
 import type { SoldOrder } from '@dessert-cost/shared';
 import { deleteOrder, listOrders, saveOrder } from '../services/orders';
-import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderToForm, removeOrderDraftItem, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
+import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
 import OrderItems from '../components/OrderItems';
 import CostExplanation, { ExplainedCostRow } from '../components/CostExplanation';
 import { isCalendarDate, parseCalendarDate, shiftCalendarDay } from '../utils/calendar';
@@ -54,6 +54,8 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
   const visible = invalidRange ? [] : filterOrders(orders, from, to);
   const totals = totalOrders(visible);
   const groups = groupOrders(visible, period);
+  const onlyGifts = orderIsOnlyGifts(costs?.items);
+  const hasGifts = Boolean(costs?.items?.some((item) => item.isGift));
   let preview: ReturnType<typeof totalOrders> | null = null;
   try { if (costs) preview = totalOrders([orderInputFromForm(watch(), costs)]); } catch { /* El resultado aparece al completar los datos de la venta. */ }
 
@@ -102,11 +104,17 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
     finally { requestInProgress.current = false; setBusy(false); }
   }
 
-  function removeCalculation(index: number) {
-    if (!draft) return;
-    const next = removeOrderDraftItem(captureOrderDraft(draft, form.getValues()), index);
+  function updateComposition(next: SoldOrderDraft) {
     setDraft(next); setCosts({ expenses: next.expenses, laborCost: next.laborCost, items: next.items });
     reset(orderToForm(next)); setImportPending(true); setError(''); setMessage('');
+  }
+
+  function removeCalculation(index: number) {
+    if (draft) updateComposition(removeOrderDraftItem(captureOrderDraft(draft, form.getValues()), index));
+  }
+
+  function toggleGift(index: number) {
+    if (draft) updateComposition(toggleOrderDraftGift(captureOrderDraft(draft, form.getValues()), index));
   }
 
   async function remove() {
@@ -175,13 +183,14 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
         <fieldset className="form-controls" disabled={busy || loading || !loaded}>
           <div className="card-heading"><h2>{selectedId ? 'Editar pedido vendido' : 'Registrar pedido vendido'}</h2></div>
           <p className="section-help">{selectedId ? 'Podés corregir el pedido, la fecha y el cobro. Se conservan los costos históricos de esta venta.' : 'El costo y tu remuneración ya vienen del cálculo de la venta. Solo confirmá el pedido, la fecha y cuánto cobraste.'}</p>
-          {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft && !selectedId ? removeCalculation : undefined} />}
+          {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft && !selectedId ? removeCalculation : undefined} onToggleGift={draft && !selectedId ? toggleGift : undefined} />}
           {draft && !selectedId && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Cada cálculo incluye su presentación y packaging. Todos se guardan como un solo pedido.</p></div>}
           <label className="field">Pedido o cliente<Input id="order-name" {...register('name', { validate: (value) => (value.trim().length > 0 && value.trim().length <= 120) || 'Ingresá un nombre de entre 1 y 120 caracteres.' })} aria-invalid={Boolean(errors.name)} aria-describedby="order-name-error" placeholder="Por ejemplo, caja de cookies · Ana" /></label>
           {errors.name && <span id="order-name-error" className="field-error" role="alert">{errors.name.message}</span>}
           <label className="field price-field">Fecha de venta<Input type="date" min="0001-01-01" max="9999-12-31" {...register('soldOn', { validate: (value) => isCalendarDate(value) || 'Ingresá una fecha de venta válida.' })} aria-invalid={Boolean(errors.soldOn)} aria-describedby="order-date-error" /></label>
           {errors.soldOn && <span id="order-date-error" className="field-error" role="alert">{errors.soldOn.message}</span>}
-          <label className="field price-field">Total cobrado (ARS)<Input {...register('revenue', { validate: (value) => validateDecimalField(value, 'el importe cobrado') })} inputMode="decimal" aria-invalid={Boolean(errors.revenue)} aria-describedby="order-revenue-error" /></label>
+          <label className="field price-field">Total cobrado (ARS)<Input {...register('revenue', { validate: (value) => validateDecimalField(value, 'el importe cobrado') })} readOnly={onlyGifts} inputMode="decimal" aria-invalid={Boolean(errors.revenue)} aria-describedby={`order-revenue-error${hasGifts ? ' order-gifts-help' : ''}`} /></label>
+          {hasGifts && <p id="order-gifts-help" className="section-help profit-field-help">{onlyGifts ? 'Todo el pedido es un regalo: el cobro es $0. Sus gastos y tu trabajo siguen incluidos en los costos.' : 'Los regalos son sin cargo y sus costos siguen incluidos. Se excluyen de la suma de precios evaluados. Si ingresaste un total manual, revisá que corresponda únicamente a los productos que cobrás.'}</p>}
           {costs.items && costs.items.length > 1 && <p className="section-help profit-field-help">Importe final por todo el pedido, con sus {costs.items.length} cálculos.</p>}
           {errors.revenue && <span id="order-revenue-error" className="field-error" role="alert">{errors.revenue.message}</span>}
           <p className="decimal-help">Podés usar coma o punto decimal, sin separador de miles.</p>

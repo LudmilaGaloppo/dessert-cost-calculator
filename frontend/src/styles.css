@@ -186,10 +186,15 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .order-items { margin: 20px 0; }
 .order-items h3 { font-size: .95rem; margin: 0 0 12px; }
 .order-items ul { list-style: none; margin: 0; padding: 0; }
-.order-items li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.order-items li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.order-items li > div:first-child { flex: 1 1 200px; }
 .order-items li > div { min-width: 0; overflow-wrap: anywhere; font-size: .875rem; }
 .order-items li p { color: var(--muted-foreground); font-size: .8rem; line-height: 1.6; margin: 6px 0 0; }
 .order-items button { flex-shrink: 0; }
+.order-item-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.order-gift-badge { display: flex; align-items: center; gap: 5px; width: fit-content; margin-top: 8px; padding: 4px 8px; border-radius: 8px; background: var(--secondary); color: var(--primary); font-size: .75rem; font-weight: 600; }
+.order-gift-badge svg { width: 14px; height: 14px; }
+.order-gift-help { margin: 12px 0 0; font-size: .8rem; }
 .order-add-calculation { margin-bottom: 24px; }
 .order-add-calculation .section-help, .profit-field-help { margin: 10px 0 0; font-size: .8rem; }
 @media (max-width: 520px) { .pending-order-banner { flex-direction: column; align-items: stretch; } }

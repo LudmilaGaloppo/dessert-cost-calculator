@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SaleQuoteCost, SoldOrder } from '@dessert-cost/shared';
-import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderToForm, removeOrderDraftItem, totalOrders } from '../src/utils/orders.js';
+import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders } from '../src/utils/orders.js';
 
 const order = (id: string, soldOn: string, revenue = 1000, expenses = 400, laborCost: number | null = 200): SoldOrder => ({ id, name: `Pedido ${id}`, soldOn, revenue, expenses, laborCost });
 
@@ -105,4 +105,63 @@ test('conserva el cobro total personalizado al agregar, volver o quitar; no inve
   const auto = appendOrderDraft(first, addition);
   assert.equal(orderToForm(auto).revenue, '');
   assert.equal(orderToForm(captureOrderDraft(first, { ...orderToForm(first), revenue: '0' })).revenue, '0');
+});
+
+const giftQuote: SaleQuoteCost = { requestedUnits: 1, packageCount: 1, unitProductionCost: 100, productsCost: 100, laborCost: 80, unitPackagingCost: 10, containersCost: 10, stickerCount: 0, stickerCost: 0, packagingCost: 10, quotedCost: 110, isPartial: false, missingInputs: [] };
+
+test('un regalo excluye su precio del cobro, conserva gastos y trabajo y permite volver a cobrarlo', () => {
+  const first = orderDraftFromQuote(giftQuote, 'Chips', 'Bolsa', 1000);
+  const second = orderDraftFromQuote(giftQuote, 'Pistacho', 'Bolsa', 500);
+  const combined = appendOrderDraft(first, second);
+  const original = structuredClone(combined);
+  const gifted = toggleOrderDraftGift(captureOrderDraft(combined, { ...orderToForm(combined), name: 'Ana', soldOn: '2026-12-03' }), 1);
+  assert.equal(orderToForm(gifted).revenue, '1000');
+  assert.equal(orderToForm(gifted).name, 'Ana');
+  assert.equal(orderToForm(gifted).soldOn, '2026-12-03');
+  assert.equal(gifted.expenses, 60);
+  assert.equal(gifted.laborCost, 160);
+  assert.equal(gifted.items[1].isGift, true);
+  assert.deepEqual(gifted.quotePrices, [1000, 500]);
+  const saved = orderInputFromForm(orderToForm(gifted), gifted);
+  assert.equal(totalOrders([saved]).profit, 940);
+  assert.equal(totalOrders([saved]).surplus, 780);
+  assert.equal(saved.items?.[1].isGift, true);
+  const restored = toggleOrderDraftGift(gifted, 1);
+  assert.equal(orderToForm(restored).revenue, '1500');
+  assert.equal(restored.items[1].isGift, false);
+  assert.equal(removeOrderDraftItem(gifted, 1).expenses, 30);
+  assert.deepEqual(combined, original);
+  assert.throws(() => toggleOrderDraftGift(first, 4));
+});
+
+test('regalar un ítem sin precio permite cobrar los demás y un pedido solo de regalos exige cobro cero', () => {
+  const first = orderDraftFromQuote(giftQuote, 'Chips', 'Bolsa', 1000);
+  const unpriced = orderDraftFromQuote(giftQuote, 'Pistacho', 'Bolsa');
+  const combined = appendOrderDraft(first, unpriced);
+  assert.equal(orderToForm(combined).revenue, '');
+  const gifted = toggleOrderDraftGift(combined, 1);
+  assert.equal(orderToForm(gifted).revenue, '1000');
+  const allGifts = toggleOrderDraftGift(gifted, 0);
+  assert.equal(orderIsOnlyGifts(allGifts.items), true);
+  assert.equal(orderToForm(allGifts).revenue, '0');
+  assert.equal(totalOrders([orderInputFromForm(orderToForm(allGifts), allGifts)]).surplus, -220);
+  assert.throws(() => orderInputFromForm({ ...orderToForm(allGifts), revenue: '1' }, allGifts));
+  assert.equal(orderToForm(toggleOrderDraftGift(allGifts, 1)).revenue, '');
+  assert.equal(orderIsOnlyGifts(undefined), false);
+  assert.equal(orderIsOnlyGifts([]), false);
+  const appended = appendOrderDraft(allGifts, first);
+  assert.equal(orderToForm(appended).revenue, '1000');
+  assert.equal(appended.items.filter((item) => item.isGift).length, 2);
+});
+
+test('un regalo en un pedido mixto respeta el cobro manual, mientras que regalar todo lo lleva a cero', () => {
+  const combined = appendOrderDraft(orderDraftFromQuote(giftQuote, 'Chips', 'Bolsa', 1000), orderDraftFromQuote(giftQuote, 'Pistacho', 'Bolsa', 500));
+  const custom = captureOrderDraft(combined, { ...orderToForm(combined), revenue: '1300,50' });
+  const gifted = toggleOrderDraftGift(custom, 1);
+  assert.equal(orderToForm(gifted).revenue, '1300,50');
+  assert.equal(gifted.revenueOverridden, true);
+  const allGifts = toggleOrderDraftGift(gifted, 0);
+  assert.equal(orderToForm(allGifts).revenue, '0');
+  assert.equal(allGifts.revenueOverridden, false);
+  assert.equal(allGifts.expenses, 60);
 });
