@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { ChevronDown, Pencil, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react';
 import type { SoldOrder } from '@dessert-cost/shared';
 import { deleteOrder, listOrders, saveOrder } from '../services/orders';
-import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
+import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderDraftFromSaved, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
 import OrderItems from '../components/OrderItems';
 import CostExplanation, { ExplainedCostRow } from '../components/CostExplanation';
 import { isCalendarDate, parseCalendarDate, shiftCalendarDay } from '../utils/calendar';
@@ -32,7 +32,7 @@ function periodLabel(key: string, period: ProfitPeriod): string {
 
 export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrder, onDraftFinished }: { initialDraft?: SoldOrderDraft | null; onStartOrder: () => void; onContinueOrder: (draft: SoldOrderDraft) => void; onDraftFinished: () => void }) {
   const [orders, setOrders] = useState<SoldOrder[]>([]);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialDraft?.orderId ?? '');
   const [period, setPeriod] = useState<ProfitPeriod>('order');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -85,7 +85,7 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
     confirmDiscard(() => {
       setSelectedId(order?.id ?? ''); reset(order ? orderToForm(order) : emptyOrderForm());
       setCosts(order ? { expenses: order.expenses, laborCost: order.laborCost, items: order.items } : null);
-      setDraft(null); onDraftFinished();
+      setDraft(order ? orderDraftFromSaved(order) : null); onDraftFinished();
       setImportPending(false); setError(''); setMessage('');
       requestAnimationFrame(() => document.getElementById('order-name')?.focus());
     });
@@ -98,7 +98,7 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
       const saved = await saveOrder(orderInputFromForm(values, costs), selectedId || undefined);
       setOrders((current) => [...current.filter((order) => order.id !== saved.id), saved]);
       setSelectedId(saved.id); reset(orderToForm(saved)); setImportPending(false);
-      setCosts({ expenses: saved.expenses, laborCost: saved.laborCost, items: saved.items }); setDraft(null); onDraftFinished();
+      setCosts({ expenses: saved.expenses, laborCost: saved.laborCost, items: saved.items }); setDraft(orderDraftFromSaved(saved)); onDraftFinished();
       setMessage('Pedido guardado. Las ganancias ya están actualizadas.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el pedido.'); }
     finally { requestInProgress.current = false; setBusy(false); }
@@ -125,7 +125,7 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
     try {
       await deleteOrder(orderToDelete.id);
       setOrders((current) => current.filter((order) => order.id !== orderToDelete.id));
-      if (selectedId === orderToDelete.id) { setSelectedId(''); reset(emptyOrderForm()); setImportPending(false); setCosts(null); }
+      if (selectedId === orderToDelete.id) { setSelectedId(''); reset(emptyOrderForm()); setImportPending(false); setCosts(null); setDraft(null); onDraftFinished(); }
       setOrderToDelete(null); setMessage('Pedido eliminado. Las ganancias ya están actualizadas.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo eliminar el pedido.'); }
     finally { requestInProgress.current = false; setBusy(false); }
@@ -187,14 +187,16 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
       {costs ? <form className="form-card profit-editor" aria-label="Registrar pedido vendido" onSubmit={handleSubmit(save)} onChange={() => { setError(''); setMessage(''); }} noValidate>
         <fieldset className="form-controls" disabled={busy || loading || !loaded}>
           <div className="card-heading"><h2>{selectedId ? 'Editar pedido vendido' : 'Registrar pedido vendido'}</h2></div>
-          <p className="section-help">{selectedId ? 'Podés corregir el pedido, la fecha y el cobro. Se conservan los costos históricos de esta venta.' : 'El costo y tu remuneración ya vienen del cálculo de la venta. Solo confirmá el pedido, la fecha y cuánto cobraste.'}</p>
-          {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft && !selectedId ? removeCalculation : undefined} onToggleGift={draft && !selectedId ? toggleGift : undefined} />}
-          {draft && !selectedId && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Podés elegir una presentación propia o incluir el siguiente sabor en una caja de este pedido. Los envases y stickers compartidos se cuentan una sola vez.</p></div>}
+          <p className="section-help">{selectedId ? draft ? 'Podés agregar o quitar productos y cambiar los regalos. Los productos existentes conservan sus costos históricos; los nuevos se calculan con los precios actuales.' : 'Podés corregir el nombre, la fecha y el cobro manteniendo los costos históricos de esta venta.' : 'El costo y tu remuneración ya vienen del cálculo de la venta. Solo confirmá el pedido, la fecha y cuánto cobraste.'}</p>
+          {selectedId && !costs.items?.length && <p className="section-help">Este registro anterior no conserva el detalle por producto. Podés corregir nombre, fecha y cobro manteniendo sus costos históricos.</p>}
+          {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft ? removeCalculation : undefined} onToggleGift={draft ? toggleGift : undefined} />}
+          {draft && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Podés elegir una presentación propia o incluir el siguiente sabor en una caja de este pedido. Los envases y stickers compartidos se cuentan una sola vez.</p></div>}
           <label className="field">Pedido o cliente<Input id="order-name" {...register('name', { validate: (value) => (value.trim().length > 0 && value.trim().length <= 120) || 'Ingresá un nombre de entre 1 y 120 caracteres.' })} aria-invalid={Boolean(errors.name)} aria-describedby="order-name-error" placeholder="Por ejemplo, caja de cookies · Ana" /></label>
           {errors.name && <span id="order-name-error" className="field-error" role="alert">{errors.name.message}</span>}
           <label className="field price-field">Fecha de venta<Input type="date" min="0001-01-01" max="9999-12-31" {...register('soldOn', { validate: (value) => isCalendarDate(value) || 'Ingresá una fecha de venta válida.' })} aria-invalid={Boolean(errors.soldOn)} aria-describedby="order-date-error" /></label>
           {errors.soldOn && <span id="order-date-error" className="field-error" role="alert">{errors.soldOn.message}</span>}
-          <label className="field price-field">Total cobrado (ARS)<Input {...register('revenue', { validate: (value) => validateDecimalField(value, 'el importe cobrado') })} readOnly={onlyGifts} inputMode="decimal" aria-invalid={Boolean(errors.revenue)} aria-describedby={`order-revenue-error${hasGifts ? ' order-gifts-help' : ''}`} /></label>
+          <label className="field price-field">Total cobrado (ARS)<Input {...register('revenue', { validate: (value) => validateDecimalField(value, 'el importe cobrado') })} readOnly={onlyGifts} inputMode="decimal" aria-invalid={Boolean(errors.revenue)} aria-describedby={`order-revenue-error${selectedId && draft ? ' order-edit-revenue-help' : ''}${hasGifts ? ' order-gifts-help' : ''}`} /></label>
+          {selectedId && draft && <p id="order-edit-revenue-help" className="section-help profit-field-help">{draft.revenueOverridden ? 'Se conserva el cobro total registrado porque fue personalizado o no hay precios evaluados por producto. Revisá el importe final después de agregar, quitar o regalar productos.' : 'El cobro se actualiza con los precios evaluados de los productos que cobrás. Podés ajustarlo manualmente antes de guardar.'}</p>}
           {hasGifts && <p id="order-gifts-help" className="section-help profit-field-help">{onlyGifts ? 'Todo el pedido es un regalo: el cobro es $0. Sus gastos y tu trabajo siguen incluidos en los costos.' : 'Los regalos son sin cargo y sus costos siguen incluidos. Se excluyen de la suma de precios evaluados. Si ingresaste un total manual, revisá que corresponda únicamente a los productos que cobrás.'}</p>}
           {costs.items && costs.items.length > 1 && <p className="section-help profit-field-help">Importe final por todo el pedido, con sus {costs.items.length} cálculos.</p>}
           {errors.revenue && <span id="order-revenue-error" className="field-error" role="alert">{errors.revenue.message}</span>}

@@ -7,6 +7,8 @@ export interface OrderFormValues { name: string; soldOn: string; revenue: string
 export type OrderCostSnapshot = Pick<SoldOrderInput, 'expenses' | 'laborCost' | 'items'>;
 /** El importe cobrado puede completarse después de calcular el costo de la venta. */
 export interface SoldOrderDraft extends Omit<SoldOrderInput, 'revenue'> {
+  /** Identifica una edición; se mantiene al agregar cálculos para actualizar la misma venta. */
+  orderId?: string;
   revenue: number | null;
   items: readonly SoldOrderItem[];
   /** Precios evaluados por cálculo; el cobro final sigue siendo único y editable. */
@@ -24,6 +26,17 @@ export function emptyOrderForm(): OrderFormValues {
 export function orderToForm(order: Omit<SoldOrderInput, 'revenue'> & { revenue: number | null; formValues?: OrderFormValues }): OrderFormValues {
   if (order.formValues) return { ...order.formValues };
   return { name: order.name, soldOn: order.soldOn, revenue: order.revenue === null ? '' : String(order.revenue) };
+}
+
+/** Recupera la composición histórica sin volver a calcular precios o costos del catálogo. */
+export function orderDraftFromSaved(order: SoldOrder): SoldOrderDraft | null {
+  if (!order.items?.length) return null;
+  const items = order.items.map((item) => ({ ...item }));
+  const quotePrices = items.map((item) => item.evaluatedPrice ?? null);
+  const revenue = sumPaidQuotePrices(items, quotePrices);
+  return { orderId: order.id, name: order.name, soldOn: order.soldOn, expenses: order.expenses, laborCost: order.laborCost, items, quotePrices, revenue,
+    formValues: orderToForm(order), revenueOverridden: revenue === null || revenue !== order.revenue,
+  };
 }
 
 /** Conserva los costos calculados o históricos; el formulario solo aporta los datos de la venta. */
@@ -46,7 +59,7 @@ export function orderInputFromForm(values: OrderFormValues, costs: OrderCostSnap
 /** Transfiere una cotización completa sin redondear ni volver a pedir sus costos. */
 export function orderDraftFromQuote(cost: SaleQuoteCost, recipeName: string, packagingName: string, revenue: number | null = null, packaging: Pick<SoldOrderItem, 'packagingCapacity' | 'packagingIncludedIn'> = {}): SoldOrderDraft {
   if (cost.isPartial || cost.laborCost === null) throw new Error('Completá los costos de la venta antes de agregarla como pedido.');
-  const item: SoldOrderItem = { recipeName, packagingName, quantity: cost.requestedUnits, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost, ...(packaging.packagingCapacity === undefined ? {} : { packagingCapacity: packaging.packagingCapacity }), ...(packaging.packagingIncludedIn === undefined ? {} : { packagingIncludedIn: packaging.packagingIncludedIn }) };
+  const item: SoldOrderItem = { recipeName, packagingName, quantity: cost.requestedUnits, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost, ...(revenue === null ? {} : { evaluatedPrice: revenue }), ...(packaging.packagingCapacity === undefined ? {} : { packagingCapacity: packaging.packagingCapacity }), ...(packaging.packagingIncludedIn === undefined ? {} : { packagingIncludedIn: packaging.packagingIncludedIn }) };
   return { name: `${cost.requestedUnits} cookies de ${recipeName} · ${packagingName}`.slice(0, 120), soldOn: calendarDateKey(new Date()), revenue, ...orderCostsFromItems([item]), items: [item], quotePrices: [revenue] };
 }
 
@@ -92,9 +105,13 @@ export function orderIsOnlyGifts(items?: readonly SoldOrderItem[]): boolean {
   return Boolean(items?.length && items.every((item) => item.isGift));
 }
 
-function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[], quotePrices: readonly (number | null)[]): SoldOrderDraft {
+function sumPaidQuotePrices(items: readonly SoldOrderItem[], quotePrices: readonly (number | null)[]): number | null {
   const paidPrices = quotePrices.filter((_price, index) => !items[index].isGift);
-  const revenue = paidPrices.every((price) => price !== null) ? paidPrices.reduce<number>((sum, price) => sum + (price ?? 0), 0) : null;
+  return paidPrices.every((price) => price !== null) ? paidPrices.reduce<number>((sum, price) => sum + (price ?? 0), 0) : null;
+}
+
+function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[], quotePrices: readonly (number | null)[]): SoldOrderDraft {
+  const revenue = sumPaidQuotePrices(items, quotePrices);
   const revenueOverridden = !orderIsOnlyGifts(items) && draft.revenueOverridden;
   const formValues = draft.formValues ? { ...draft.formValues, revenue: revenueOverridden ? draft.formValues.revenue : revenue === null ? '' : String(revenue) } : undefined;
   return { ...draft, ...orderCostsFromItems(items), items, quotePrices, revenue, revenueOverridden, ...(formValues ? { formValues } : {}) };
@@ -104,7 +121,7 @@ function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[]
 export function appendOrderDraft(draft: SoldOrderDraft, addition: SoldOrderDraft): SoldOrderDraft {
   const next = updateDraftItems(draft, [...draft.items, ...addition.items], [...draft.quotePrices, ...addition.quotePrices]);
   validateOrderPackaging(next.items);
-  const name = 'Pedido de cookies';
+  const name = draft.orderId ? draft.name : 'Pedido de cookies';
   return { ...next, name, ...(next.formValues ? { formValues: { ...next.formValues, name: next.formValues.name === draft.name ? name : next.formValues.name } } : {}) };
 }
 

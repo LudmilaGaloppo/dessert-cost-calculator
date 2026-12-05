@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SaleQuoteCost, SoldOrder } from '@dessert-cost/shared';
-import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderIsOnlyGifts, orderToForm, packagingSpaceLeft, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, validateOrderPackaging } from '../src/utils/orders.js';
+import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderDraftFromSaved, orderInputFromForm, orderIsOnlyGifts, orderToForm, packagingSpaceLeft, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, validateOrderPackaging } from '../src/utils/orders.js';
 
 const order = (id: string, soldOn: string, revenue = 1000, expenses = 400, laborCost: number | null = 200): SoldOrder => ({ id, name: `Pedido ${id}`, soldOn, revenue, expenses, laborCost });
 
@@ -203,4 +203,54 @@ test('al quitar otro ítem se conservan las referencias a la caja y se rechazan 
     [{ ...plain, packagingCapacity: 5 }, { ...plain, packagingIncludedIn: 0 }, { ...plain, packagingIncludedIn: 1 }],
     [{ ...plain, packagingCapacity: 0 }],
   ]) assert.throws(() => validateOrderPackaging(items));
+});
+
+test('editar un pedido conserva su identidad, su nombre y los costos históricos al agregar y quitar productos', () => {
+  const originalDraft = appendOrderDraft(orderDraftFromQuote(giftQuote, 'Pistacho', 'Bolsa', 1000), orderDraftFromQuote(giftQuote, 'Chips', 'Bolsa', 500));
+  const saved: SoldOrder = { ...orderInputFromForm({ name: 'Ana', soldOn: '2026-11-30', revenue: '1500' }, originalDraft), id: 'existing-order' };
+  const original = structuredClone(saved);
+  const editable = orderDraftFromSaved(saved);
+  assert.ok(editable);
+  assert.equal(editable.orderId, saved.id);
+  assert.deepEqual(editable.quotePrices, [1000, 500]);
+  assert.equal(editable.revenueOverridden, false);
+  const expanded = appendOrderDraft(editable, orderDraftFromQuote({ ...giftQuote, quotedCost: 500, laborCost: 300 }, 'Otra cookie', 'Bolsa', 2000));
+  assert.equal(expanded.orderId, saved.id);
+  assert.equal(expanded.name, 'Ana');
+  assert.deepEqual(orderToForm(expanded), { name: 'Ana', soldOn: '2026-11-30', revenue: '3500' });
+  assert.deepEqual(expanded.items.slice(0, 2), saved.items);
+  const gifted = toggleOrderDraftGift(expanded, 2);
+  assert.equal(orderToForm(gifted).revenue, '1500');
+  assert.equal(gifted.items[2].evaluatedPrice, 2000);
+  const removed = removeOrderDraftItem(gifted, 1);
+  assert.equal(orderToForm(removed).revenue, '1000');
+  assert.equal(removed.orderId, saved.id);
+  const input = orderInputFromForm(orderToForm(removed), removed);
+  assert.equal(input.items?.[1].isGift, true);
+  assert.equal(input.items?.[1].evaluatedPrice, 2000);
+  assert.equal('orderId' in input, false);
+  assert.deepEqual(saved, original);
+});
+
+test('editar conserva cobros personalizados y pedidos sin precios por producto sin inventarlos', () => {
+  const historical: SoldOrder = { id: 'old', name: 'Cliente', soldOn: '2026-12-01', revenue: 2000, expenses: 60, laborCost: 160, items: [
+    { recipeName: 'Chips', packagingName: 'Bolsa', quantity: 1, expenses: 30, laborCost: 80 },
+    { recipeName: 'Pistacho', packagingName: 'Bolsa', quantity: 1, expenses: 30, laborCost: 80 },
+  ] };
+  const draft = orderDraftFromSaved(historical);
+  assert.ok(draft);
+  assert.equal(draft.revenueOverridden, true);
+  assert.deepEqual(draft.quotePrices, [null, null]);
+  const gifted = toggleOrderDraftGift(draft, 1);
+  assert.equal(orderToForm(gifted).revenue, '2000');
+  assert.equal(orderInputFromForm(orderToForm(gifted), gifted).items?.[0].evaluatedPrice, undefined);
+  assert.equal(orderToForm(removeOrderDraftItem(gifted, 1)).revenue, '2000');
+  const allGift = toggleOrderDraftGift(gifted, 0);
+  assert.equal(orderToForm(allGift).revenue, '0');
+  const priced: SoldOrder = { ...historical, items: historical.items?.map((item) => ({ ...item, evaluatedPrice: 1500 })) };
+  const custom = orderDraftFromSaved(priced);
+  assert.ok(custom);
+  assert.equal(custom.revenueOverridden, true);
+  assert.equal(orderToForm(toggleOrderDraftGift(custom, 1)).revenue, '2000');
+  assert.equal(orderDraftFromSaved({ ...historical, items: undefined }), null);
 });

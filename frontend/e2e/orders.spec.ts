@@ -11,6 +11,7 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
   let failRead = false;
   let hourlyRate: number | null = 1200;
   const errors: string[] = [];
+  const writes: { method: string; path: string }[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.clock.setFixedTime(new Date('2026-12-05T15:00:00Z'));
   await page.route('**/api/**', async (route) => {
@@ -21,6 +22,7 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
       return route.fulfill({ json: { orders } });
     }
     if (path.startsWith('/api/orders')) {
+      writes.push({ method: request.method(), path });
       if (failWrite) { failWrite = false; return route.fulfill({ status: 503, json: { message: 'No se pudo guardar el pedido. Reintentá.' } }); }
       const id = path.split('/')[3];
       if (request.method() === 'DELETE') { orders = orders.filter((order) => order.id !== id); return route.fulfill({ status: 204 }); }
@@ -43,7 +45,7 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
     return route.fulfill({ status: 404, json: { message: 'Ruta no simulada.' } });
   });
   await page.goto('/');
-  return { read: () => structuredClone(orders), failWrite: () => { failWrite = true; }, failRead: () => { failRead = true; }, rate: (value: number | null) => { hourlyRate = value; }, errors };
+  return { read: () => structuredClone(orders), writes: () => structuredClone(writes), failWrite: () => { failWrite = true; }, failRead: () => { failRead = true; }, rate: (value: number | null) => { hourlyRate = value; }, errors };
 }
 
 async function openProfits(page: Page) {
@@ -493,5 +495,113 @@ test('al quitar otro ítem se mantiene la caja compartida y los regalos no liber
   expect(api.read()[0].items?.[0]).toMatchObject({ recipeName: 'Pistacho', packagingCapacity: 5 });
   expect(api.read()[0].items?.[1]).toMatchObject({ recipeName: 'Chips', packagingIncludedIn: 0, isGift: true });
   expect(api.read()[0]).toMatchObject({ expenses: 235, laborCost: 500 });
+  expect(api.errors).toEqual([]);
+});
+
+const editableOrder: SoldOrder = {
+  id: 'saved-ana', name: 'Ana registrada', soldOn: '2026-11-30', revenue: 2000, expenses: 280, laborCost: 210,
+  items: [
+    { recipeName: 'Pistacho', packagingName: 'Caja de 8', quantity: 3, expenses: 250, laborCost: 150, packagingCapacity: 8, evaluatedPrice: 1500 },
+    { recipeName: 'Cookies', packagingName: 'Bolsa', quantity: 2, expenses: 30, laborCost: 60, evaluatedPrice: 500 },
+  ],
+};
+
+test('edita productos de una venta guardada sin duplicarla, conserva costos antiguos y recalcula regalos', async ({ page }, testInfo) => {
+  const api = await setup(page, [editableOrder]);
+  api.rate(9999);
+  await openProfits(page);
+  const article = page.getByRole('article', { name: 'Ana registrada', exact: true });
+  await article.locator('.profit-group-summary').click();
+  await article.getByRole('button', { name: 'Editar pedido: Ana registrada', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await expect(form.getByRole('heading', { name: 'Editar pedido vendido', exact: true })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Quitar cálculo 2: Cookies', exact: true })).toBeEnabled();
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await expect(page.getByLabel('Pedido en preparación')).toContainText('Estás editando un pedido guardado');
+  await quote(page, 3000, 'Chips', 2, includedPresentation);
+  await page.getByRole('button', { name: 'Agregar al pedido al precio manual', exact: true }).click();
+  await expect(form.getByRole('heading', { name: 'Editar pedido vendido', exact: true })).toBeVisible();
+  await expect(form.getByLabel('Pedido o cliente', { exact: true })).toHaveValue('Ana registrada');
+  await expect(form.getByLabel('Fecha de venta', { exact: true })).toHaveValue('2026-11-30');
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('5000');
+  await form.getByRole('button', { name: 'Quitar cálculo 2: Cookies', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('4500');
+  await expect(form.getByRole('button', { name: 'Quitar cálculo 1: Pistacho', exact: true })).toBeDisabled();
+  await form.getByRole('button', { name: 'Regalo para el cálculo 2: Chips', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('1500');
+  expect(api.read()).toEqual([editableOrder]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('editar-productos-pedido.png'), fullPage: true });
+  api.failWrite();
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Reintentá');
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(2);
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect.poll(() => api.read()[0].items?.[1].isGift).toBe(true);
+  expect(api.read()).toHaveLength(1);
+  expect(api.read()[0]).toMatchObject({ id: editableOrder.id, name: editableOrder.name, soldOn: editableOrder.soldOn, revenue: 1500, expenses: 290, laborCost: 1816.5 });
+  expect(api.read()[0].items?.[0]).toEqual(editableOrder.items?.[0]);
+  expect(api.read()[0].items?.[1]).toMatchObject({ recipeName: 'Chips', packagingIncludedIn: 0, evaluatedPrice: 3000, laborCost: 1666.5 });
+  expect(api.writes().every((write) => write.method === 'PUT' && write.path === '/api/orders/saved-ana')).toBe(true);
+  await page.reload(); await openProfits(page);
+  await article.locator('.profit-group-summary').click();
+  await expect(article).toContainText(pesos(-606.5));
+  await article.getByRole('button', { name: 'Editar pedido: Ana registrada', exact: true }).click();
+  await form.getByRole('button', { name: 'Regalo para el cálculo 2: Chips', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('4500');
+  await form.getByRole('button', { name: 'Quitar cálculo 2: Chips', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('1500');
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect.poll(() => api.read()[0].items?.length).toBe(1);
+  expect(api.read()[0]).toMatchObject({ id: editableOrder.id, expenses: 250, laborCost: 150 });
+  expect(api.read()).toHaveLength(1);
+  expect(api.errors).toEqual([]);
+});
+
+test('protege los cambios de contenido y volver de la calculadora mantiene la edición del mismo pedido', async ({ page }) => {
+  const api = await setup(page, [editableOrder]);
+  await openProfits(page);
+  const article = page.getByRole('article', { name: 'Ana registrada', exact: true });
+  await article.locator('.profit-group-summary').click();
+  await article.getByRole('button', { name: 'Editar pedido: Ana registrada', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByRole('button', { name: 'Regalo para el cálculo 2: Cookies', exact: true }).click();
+  await form.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Seguir editando', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Regalo para el cálculo 2: Cookies', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await form.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar cambios', exact: true }).click();
+  expect(api.read()).toEqual([editableOrder]);
+  expect(api.writes()).toEqual([]);
+  await article.getByRole('button', { name: 'Editar pedido: Ana registrada', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Regalo para el cálculo 2: Cookies', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await page.getByRole('button', { name: 'Volver al pedido', exact: true }).click();
+  await expect(form.getByRole('heading', { name: 'Editar pedido vendido', exact: true })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Guardar pedido vendido', exact: true })).toHaveCount(0);
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect.poll(() => api.writes().length).toBe(1);
+  expect(api.writes()[0]).toEqual({ method: 'PUT', path: '/api/orders/saved-ana' });
+  expect(api.read()).toHaveLength(1);
+  expect(api.errors).toEqual([]);
+});
+
+test('permite corregir regalos antiguos sin inventar precios individuales y explica la revisión del cobro', async ({ page }) => {
+  const oldOrder: SoldOrder = { ...editableOrder, revenue: 3500, items: editableOrder.items?.map(({ evaluatedPrice: _price, ...item }) => item) };
+  const api = await setup(page, [oldOrder]);
+  await openProfits(page);
+  const article = page.getByRole('article', { name: 'Ana registrada', exact: true });
+  await article.locator('.profit-group-summary').click();
+  await article.getByRole('button', { name: 'Editar pedido: Ana registrada', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByRole('button', { name: 'Regalo para el cálculo 2: Cookies', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('3500');
+  await expect(form).toContainText('Revisá el importe final después de agregar, quitar o regalar productos.');
+  await form.getByLabel('Total cobrado (ARS)', { exact: true }).fill('2000');
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect.poll(() => api.read()[0].items?.[1].isGift).toBe(true);
+  expect(api.read()[0].items?.[0].evaluatedPrice).toBeUndefined();
+  expect(api.read()[0].revenue).toBe(2000);
+  expect(api.read()[0].id).toBe(editableOrder.id);
   expect(api.errors).toEqual([]);
 });
