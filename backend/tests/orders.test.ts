@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { SoldOrder, SoldOrderInput } from '@dessert-cost/shared';
+import { createHttpTestApp } from './helpers/create-test-app.js';
+import { createMemoryModel } from './helpers/memory-model.js';
+
+test('pedidos vendidos: CRUD, importes históricos, pérdidas y validación de fecha y costos completos', async (context) => {
+  const app = await createHttpTestApp({
+    Supply: createMemoryModel('507f1f77bcf86cd799439011'), Recipe: createMemoryModel('507f1f77bcf86cd799439020'),
+    Packaging: createMemoryModel('507f1f77bcf86cd799439030'), CostSettings: createMemoryModel('507f1f77bcf86cd799439040'), StickerSettings: createMemoryModel('507f1f77bcf86cd799439050'),
+  });
+  context.after(() => app.close());
+  const address = (app.getHttpServer() as Server).address();
+  assert.ok(address && typeof address !== 'string');
+  const base = `http://127.0.0.1:${address.port}/api`;
+  const url = base + '/orders';
+  const headers = { 'Content-Type': 'application/json' };
+  const write = (body: unknown, path = '', method = 'POST') => fetch(url + path, { method, headers, body: JSON.stringify(body) });
+  const input: SoldOrderInput = { name: ' Caja de Ana ', soldOn: '2026-12-05', revenue: 15000.5, expenses: 6000.25, laborCost: 2500 };
+  assert.deepEqual(await (await fetch(url)).json(), { orders: [] });
+  const created = await write({ ...input, ignored: true, profit: 999999 });
+  assert.equal(created.status, 201);
+  const { order } = await created.json() as { order: SoldOrder };
+  assert.deepEqual(order, { ...input, name: 'Caja de Ana', id: order.id });
+  const settings = await fetch(base + '/settings/costs', { method: 'PUT', headers, body: JSON.stringify({ hourlyRate: 9999 }) });
+  assert.equal(settings.status, 200);
+  assert.deepEqual(await (await fetch(url)).json(), { orders: [order] });
+  for (const invalid of [
+    { name: ' ' }, { name: 'x'.repeat(121) }, { soldOn: '2026-02-29' }, { soldOn: '2026-12-05T00:00:00Z' },
+    { soldOn: null }, { expenses: null }, { revenue: null }, { expenses: -1 }, { revenue: -1 }, { laborCost: -1 },
+    { revenue: '15000' }, { expenses: '6000' }, { laborCost: '2500' },
+  ]) assert.equal((await write({ ...input, ...invalid })).status, 400, JSON.stringify(invalid));
+  for (const field of ['name', 'soldOn', 'revenue', 'expenses', 'laborCost']) {
+    const incomplete = { ...input } as Record<string, unknown>;
+    delete incomplete[field];
+    assert.equal((await write(incomplete)).status, 400, field);
+  }
+  assert.equal((await write({ ...input, soldOn: '2024-02-29', revenue: 0, expenses: 0, laborCost: null })).status, 201);
+  const editedInput = { ...input, name: 'Venta con pérdida', soldOn: '2026-11-30', revenue: 100, expenses: 300, laborCost: 0 };
+  const edited = await write(editedInput, `/${order.id}`, 'PUT');
+  assert.equal(edited.status, 200);
+  assert.deepEqual((await edited.json() as { order: SoldOrder }).order, { ...editedInput, id: order.id });
+  assert.equal((await write({ revenue: 500 }, `/${order.id}`, 'PUT')).status, 400);
+  assert.equal((await write(input, '/507f1f77bcf86cd799439099', 'PUT')).status, 404);
+  assert.equal((await fetch(url + '/invalid', { method: 'DELETE' })).status, 400);
+  assert.equal((await fetch(url + '/' + order.id, { method: 'DELETE' })).status, 204);
+  assert.equal((await fetch(url + '/' + order.id, { method: 'DELETE' })).status, 404);
+});

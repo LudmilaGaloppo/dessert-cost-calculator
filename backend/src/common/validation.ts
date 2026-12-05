@@ -3,6 +3,7 @@ import type { TransformFnParams } from 'class-transformer';
 import type { ValidationError } from 'class-validator';
 
 const fieldLabels: Record<string, string> = {
+  soldOn: 'La fecha de venta', revenue: 'El importe cobrado', expenses: 'Los gastos del pedido', laborCost: 'La remuneración por tu trabajo',
   title: 'El título', content: 'La nota', date: 'La fecha', color: 'El color', pinned: 'La nota fijada',
   name: 'El nombre', purchaseQuantity: 'La cantidad comprada', purchasePrice: 'El precio de compra', purchaseUnit: 'La unidad de compra',
   yieldQuantity: 'El rendimiento', yieldUnit: 'La unidad de rendimiento', workingHours: 'Las horas de trabajo',
