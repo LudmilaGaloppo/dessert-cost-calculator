@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Pencil, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react';
 import type { SoldOrder } from '@dessert-cost/shared';
 import { deleteOrder, listOrders, saveOrder } from '../services/orders';
 import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderIsOnlyGifts, orderToForm, removeOrderDraftItem, toggleOrderDraftGift, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
@@ -164,9 +164,11 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
           {totals.pendingLabor > 0 && <p className="section-help">Falta valorar tu trabajo en {totals.pendingLabor} {totals.pendingLabor === 1 ? 'pedido' : 'pedidos'}. La ganancia total ya puede verse; el excedente del período queda pendiente.</p>}
           {(from || to) && <p className="section-help">Los totales y cada grupo incluyen únicamente ventas dentro del rango elegido.</p>}
           {groups.length === 0 ? <div className="calendar-empty"><TrendingUp aria-hidden="true" /><h3>{orders.length ? 'No hay ventas en estas fechas.' : 'Tu primera venta empieza acá.'}</h3><p>{orders.length ? 'Ampliá el rango para consultar otros pedidos.' : 'Calculá el costo de una venta y agregala como pedido vendido para empezar a ver tus ganancias.'}</p></div> :
-            <div className="profit-groups">{groups.map((group) => <article key={group.key} className="catalog-card profit-group" aria-label={period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}>
-              <div className="profit-group-heading"><div><h3>{period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}</h3><p>{period === 'order' ? dayFormat.format(parseCalendarDate(group.orders[0].soldOn)) : `${group.count} ${group.count === 1 ? 'pedido' : 'pedidos'}`}</p></div>
-                <div className="profit-group-amount"><span>{group.profit < 0 ? 'Pérdida' : 'Ganancia total'}</span><strong className={group.profit < 0 ? 'profit-loss' : ''}>{pesos.format(group.profit)}</strong></div></div>
+            <div className="profit-groups">{groups.map((group) => <article key={`${period}-${group.key}`} className="catalog-card profit-group" aria-label={period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}>
+              <details className="profit-group-details"><summary className="profit-group-summary">
+                <div className="profit-group-heading"><div><h3>{period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}</h3><p>{period === 'order' ? dayFormat.format(parseCalendarDate(group.orders[0].soldOn)) : `${group.count} ${group.count === 1 ? 'pedido' : 'pedidos'}`}</p></div>
+                  <div className="profit-group-amount"><span>{group.profit < 0 ? 'Pérdida' : 'Ganancia total'}</span><strong className={group.profit < 0 ? 'profit-loss' : ''}>{pesos.format(group.profit)}</strong></div><ChevronDown className="profit-group-chevron" aria-hidden="true" /></div>
+              </summary><div className="profit-group-content">
               <CostExplanation concept="profit" />
               <dl className="result-breakdown">
                 <ExplainedCostRow label="Cobrado" concept="revenue" value={pesos.format(group.revenue)} />
@@ -176,6 +178,7 @@ export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrd
               </dl>
               {period === 'order' && group.orders[0].items && <OrderItems items={group.orders[0].items} />}
               {period === 'order' ? orderActions(group.orders[0]) : <details className="profit-order-details"><summary>Ver pedidos ({group.count})</summary>{group.orders.map((order) => <div key={order.id} className="profit-order-row"><div><strong>{order.name}</strong><p>{dayFormat.format(parseCalendarDate(order.soldOn))} · Ganancia: {pesos.format(order.revenue - order.expenses)}</p></div>{orderActions(order)}</div>)}</details>}
+              </div></details>
             </article>)}</div>}
         </>}
       </section>

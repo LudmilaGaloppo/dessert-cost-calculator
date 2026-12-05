@@ -64,7 +64,8 @@ test('consulta por pedido, día, semana y mes y filtra fechas inclusivas en escr
   await page.getByRole('button', { name: 'Por semana', exact: true }).click();
   await expect(page.locator('.profit-group')).toHaveCount(2);
   await expect(page.locator('.profit-group').last()).toContainText(pesos(11000));
-  await page.locator('.profit-group').last().locator('summary').click();
+  await page.locator('.profit-group').last().locator('.profit-group-summary').click();
+  await page.locator('.profit-group').last().locator('.profit-order-details > summary').click();
   await expect(page.locator('.profit-group').last().locator('.profit-order-row')).toHaveCount(2);
   await page.getByRole('button', { name: 'Por mes', exact: true }).click();
   await expect(page.locator('.profit-group')).toHaveCount(2);
@@ -105,6 +106,7 @@ test('registra una venta, la recupera tras recargar, edita y elimina actualizand
   await expect(page.getByRole('article', { name: 'Caja de Ana', exact: true })).toContainText(pesos(4880.5));
   expect(api.read()[0]).toMatchObject({ expenses: 120, laborCost: 600 });
   await page.reload(); await openProfits(page);
+  await page.getByRole('article', { name: 'Caja de Ana', exact: true }).locator('.profit-group-summary').click();
   await page.getByRole('button', { name: 'Editar pedido: Caja de Ana', exact: true }).click();
   await form.getByLabel('Total cobrado (ARS)', { exact: true }).fill('4500,50');
   await form.getByLabel('Fecha de venta', { exact: true }).fill('2026-11-30');
@@ -252,6 +254,7 @@ test('reúne triple choco, chips y pistacho en un único pedido y conserva clien
   await expect(page.getByLabel('Totales del período')).toContainText('1 pedido vendido');
   await expect(page.getByLabel('Totales del período')).toContainText(pesos(11540.5));
   const article = page.getByRole('article', { name: 'Pedido mixto de Ana', exact: true });
+  await article.locator('.profit-group-summary').click();
   await expect(article.getByLabel('Composición del pedido').locator('li')).toHaveCount(3);
   await expect(article).toContainText('8 cookies · Chips');
   await expect(article).toContainText(pesos(9940.5));
@@ -318,6 +321,7 @@ test('marca un ítem como regalo sin cobrar su precio y conserva el regalo y sus
   expect(api.read()[0].items?.[1].isGift).toBe(true);
   await page.reload(); await openProfits(page);
   const article = page.getByRole('article', { name: 'Ana con regalo', exact: true });
+  await article.locator('.profit-group-summary').click();
   await expect(article).toContainText('Regalo · Sin cargo');
   await expect(article).toContainText(pesos(1840));
   await expect(article).toContainText(pesos(1140));
@@ -372,5 +376,29 @@ test('aclara que un cobro manual de un pedido mixto con regalos debe revisarse',
   await expect.poll(() => api.read()).toHaveLength(1);
   expect(api.read()[0].revenue).toBe(1800.5);
   expect(api.read()[0].items?.[1].isGift).toBe(true);
+  expect(api.errors).toEqual([]);
+});
+
+test('los pedidos empiezan compactos y se expanden de forma independiente con clic o teclado', async ({ page }, testInfo) => {
+  const api = await setup(page, seed);
+  await openProfits(page);
+  const cards = page.locator('.profit-group');
+  await expect(cards).toHaveCount(3);
+  await expect(page.locator('.profit-group-details[open]')).toHaveCount(0);
+  await expect(cards.first().locator('.profit-group-summary')).toContainText('Pedido Cami');
+  await expect(cards.first().locator('.profit-group-summary')).toContainText(pesos(-500));
+  await expect(cards.first().locator('.result-breakdown')).toBeHidden();
+  for (const card of await cards.all()) expect((await card.boundingBox())?.height).toBeLessThan(180);
+  await page.screenshot({ path: testInfo.outputPath('pedidos-colapsados.png'), fullPage: true });
+  const firstSummary = cards.first().locator('.profit-group-summary');
+  await firstSummary.focus(); await firstSummary.press('Enter');
+  await expect(cards.first().locator('.result-breakdown')).toBeVisible();
+  await expect(cards.first().getByRole('button', { name: 'Editar pedido: Pedido Cami', exact: true })).toBeVisible();
+  await cards.nth(1).locator('.profit-group-summary').click();
+  await expect(page.locator('.profit-group-details[open]')).toHaveCount(2);
+  await firstSummary.focus(); await firstSummary.press('Space');
+  await expect(cards.first().locator('.result-breakdown')).toBeHidden();
+  await expect(cards.nth(1).locator('.result-breakdown')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(api.errors).toEqual([]);
 });

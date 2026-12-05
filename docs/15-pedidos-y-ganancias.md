@@ -74,6 +74,7 @@ Los resúmenes suman los importes de las ventas incluidas. Los cálculos mantien
 - Los meses corresponden al mes calendario de la fecha de venta.
 - Al filtrar, cada grupo incluye solamente los pedidos dentro del rango, aunque el rango cubra una parte de la semana o del mes.
 - Las agrupaciones permiten desplegar los pedidos y acceder a su edición o eliminación.
+- Los pedidos y grupos comienzan colapsados: solo muestran cliente o período, fecha o cantidad de pedidos y ganancia o pérdida total. Al tocar el encabezado o usar Enter/Espacio se despliegan el desglose, los ítems y las acciones. Se pueden abrir varios a la vez; cambiar la agrupación vuelve a mostrarlos colapsados.
 
 ## Persistencia y API
 

@@ -160,6 +160,19 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .profit-summary dd { margin: 10px 0 0; font-size: clamp(1.2rem, 2.3vw, 1.7rem); font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .profit-summary small { display: block; margin-top: 8px; color: var(--muted-foreground); }
 .profit-groups { display: grid; gap: 16px; }
+.catalog-card.profit-group { padding: 0; overflow: hidden; }
+.profit-group-summary { display: block; padding: 20px 22px; cursor: pointer; list-style: none; }
+.profit-group-summary::-webkit-details-marker { display: none; }
+.profit-group-summary::marker { content: ''; }
+.profit-group-summary:hover { background: #fdf8fa; }
+.profit-group-summary:focus-visible { outline-offset: -4px; border-radius: 18px; }
+.profit-group-summary .profit-group-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; gap: 14px; }
+.profit-group-summary .profit-group-amount { text-align: right; }
+.profit-group-summary .profit-group-amount strong { font-size: clamp(1.05rem, 2vw, 1.3rem); }
+.profit-group-chevron { width: 18px; height: 18px; color: var(--muted-foreground); }
+.profit-group-details[open] > .profit-group-summary { border-bottom: 1px solid var(--border); }
+.profit-group-details[open] > .profit-group-summary .profit-group-chevron { transform: rotate(180deg); }
+.profit-group-content { padding: 16px 22px 22px; }
 .profit-group-heading { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
 .profit-group-heading > div { min-width: 0; }
 .profit-group h3 { margin: 0; overflow-wrap: anywhere; }
