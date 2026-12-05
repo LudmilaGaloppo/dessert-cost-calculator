@@ -12,7 +12,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 - **Packaging:** catálogo de bolsas y cajas, capacidad por envase y costo de stickers, aplicados a la cantidad elegida para la venta.
 - **Simulación de precios:** sugerencias por recargo sobre costo o margen sobre venta, y evaluación de un precio manual.
 - **Ganancia desglosada:** diferencia entre la ganancia total para quien elabora, la remuneración por su trabajo y el excedente posterior.
-- **Pedidos vendidos y ganancias:** registro desde el costo de una venta calculada, con gastos y remuneración automáticos. Solo se confirma el pedido, la fecha y el cobro; incluye costos históricos, edición y eliminación, filtros de fechas y resúmenes por pedido, día, semana y mes.
+- **Pedidos vendidos y ganancias:** registro desde el costo de una venta calculada, con gastos y remuneración automáticos. Permite sumar varios sabores y cantidades a un único pedido, con su desglose histórico. Se confirma el pedido, la fecha y el cobro total; incluye edición y eliminación, filtros de fechas y resúmenes por pedido, día, semana y mes.
 - **Interfaz adaptable:** búsqueda en catálogos, navegación con teclado, vistas de lectura y edición, y protección de cambios sin guardar.
 
 Los datos faltantes se identifican como pendientes y los cálculos incompletos se muestran como parciales. La aplicación distingue un valor pendiente de un cero explícito.

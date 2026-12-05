@@ -17,7 +17,7 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 | Packaging | Envases individuales o cajas con capacidad y stickers configurables |
 | Venta | Cotización por cantidad de unidades y presentación elegida |
 | Precios | Sugerencia por recargo o margen y evaluación de un precio manual |
-| Pedidos vendidos | Registro desde una venta calculada, con gastos y remuneración automáticos; confirmación del pedido, fecha y cobro |
+| Pedidos vendidos | Composición de un único pedido con varios cálculos de sabores, cantidades y presentaciones, costos automáticos y desglose histórico; confirmación de cliente, fecha y cobro total |
 | Ganancias | Historial por pedido, día, semana de lunes a domingo y mes, con filtros inclusivos de fechas |
 | Persistencia | Catálogos, recetas, configuración general, notas y pedidos vendidos con importes históricos |
 | Interfaz | Lectura y edición consistentes, búsqueda con teclado y protección de cambios pendientes |

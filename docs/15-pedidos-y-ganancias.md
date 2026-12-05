@@ -15,6 +15,24 @@ Al editar un pedido guardado se pueden corregir su nombre, fecha y cobro. Los ga
 
 El alcance de los costos es el de la calculadora actual: ingredientes, energía, packaging y trabajo propio, para venta directa. El registro no agrega automáticamente comisiones, impuestos ni envíos.
 
+## Un pedido con varios sabores
+
+Un cálculo representa una variedad, cantidad y presentación, no un pedido independiente. Por ejemplo, 5 cookies de triple choco, 8 de chips y 3 de pistacho pueden formar una sola venta al mismo cliente:
+
+1. Calculá la primera variedad y usá **Agregar como pedido vendido**.
+2. En el borrador, completá el cliente y la fecha y elegí **Agregar otro sabor**.
+3. En la calculadora verás el pedido en preparación y su costo acumulado. Calculá la siguiente variedad y usá **Agregar al pedido en preparación**. También podés agregarla desde un precio manual o sugerido.
+4. Repetí hasta completar el pedido. Cada línea conserva receta, cantidad, presentación, gastos y remuneración calculados.
+5. Confirmá el **total cobrado por todo el pedido** y guardá una sola vez. Los resúmenes cuentan una venta, independientemente de la cantidad de líneas.
+
+Al pasar entre borrador y calculadora se conservan los datos ingresados, aunque todavía estén incompletos. **Volver al pedido** permite regresar sin agregar otro cálculo; si hay una simulación sin agregar, se pide confirmación antes de descartarla y se conserva el pedido en preparación.
+
+Los gastos y la remuneración totales son la suma de los cálculos agregados. Cada línea incluye el packaging de su presentación; no se redistribuyen envases entre líneas. Antes de guardar se puede quitar una línea y se actualizan los totales; el pedido debe conservar al menos una y admite hasta 100 cálculos.
+
+Si todos los cálculos tienen un precio evaluado, el cobro se completa con la suma de esos precios. Si falta alguno, queda vacío para ingresar el total real. Un cobro total personalizado se conserva al agregar o quitar variedades. Los precios individuales sirven para preparar ese cobro, mientras que la venta guarda un único importe final.
+
+El pedido permanece como borrador durante esta composición. Los costos históricos de cada variedad se guardan junto con la venta, y pueden consultarse después de recargar la aplicación. Las ventas anteriores sin desglose siguen siendo compatibles.
+
 ## Cálculos
 
 ```text
@@ -23,6 +41,16 @@ Excedente después de remunerarte = ganancia total − remuneración por tu trab
 ```
 
 La ganancia total incluye el dinero destinado a remunerar el trabajo propio, siguiendo la convención de la [simulación de precios](12-precio-de-venta.md). Un resultado negativo representa una pérdida. Si falta valorar el trabajo de algún pedido, la ganancia total sigue visible y el excedente de ese grupo o período queda pendiente.
+
+Las pantallas de cálculo y ganancias explican estos conceptos debajo de sus títulos:
+
+- **Costo total:** ingredientes, energía, packaging y remuneración por trabajo propio.
+- **Gastos sin tu trabajo:** el costo total menos el valor monetario de tu trabajo; incluye también el packaging.
+- **Tu remuneración:** el valor de las horas dedicadas, según la tarifa configurada, ya incluido en el costo total.
+- **Ganancia total para vos:** lo cobrado menos los gastos sin trabajo propio; incluye tu remuneración y el excedente.
+- **Excedente:** lo cobrado menos el costo total, incluido tu trabajo. Si es positivo, queda por encima de todos los costos; si es negativo, el precio no alcanza a cubrirlos.
+
+Por ejemplo, con una venta de $60.000, gastos de $18.655,35 y remuneración de $19.545,45, el costo total es $38.200,80. La ganancia total para vos es $41.344,65 y contiene tu remuneración más un excedente de $21.799,20.
 
 Los resúmenes suman los importes de las ventas incluidas. Los cálculos mantienen la precisión y los importes se presentan en ARS con dos decimales.
 
@@ -37,7 +65,7 @@ Los resúmenes suman los importes de las ventas incluidas. Los cálculos mantien
 
 ## Persistencia y API
 
-El contrato `SoldOrderInput` contiene `name`, `soldOn`, `revenue`, `expenses` y `laborCost` (número no negativo o `null`). `SoldOrder` agrega `id`. Los importes se guardan como valores independientes de las recetas, insumos, envases y configuración. Actualizar sus precios no modifica ventas anteriores. Una corrección explícita del pedido sí actualiza los resúmenes.
+El contrato `SoldOrderInput` contiene `name`, `soldOn`, `revenue`, `expenses`, `laborCost` (número no negativo o `null`) e `items` opcional para compatibilidad con ventas anteriores. Cada `SoldOrderItem` contiene `recipeName`, `packagingName`, `quantity`, `expenses` y `laborCost`. `SoldOrder` agrega `id`. Los importes y nombres se guardan como valores independientes de las recetas, insumos, envases y configuración. Actualizar sus precios no modifica ventas anteriores. Una corrección explícita del pedido sí actualiza los resúmenes.
 
 La colección MongoDB es `sold_orders`. La API expone:
 
@@ -48,6 +76,6 @@ La colección MongoDB es `sold_orders`. La API expone:
 | PUT | `/api/orders/:id` | `{ order }` actualizado; requiere todos sus campos |
 | DELETE | `/api/orders/:id` | `204` |
 
-El servidor valida fechas reales, nombre de hasta 120 caracteres e importes numéricos no negativos. No acepta costos obligatorios faltantes ni convierte textos numéricos automáticamente. Las ganancias se derivan de los importes, no se aceptan como un campo calculado enviado por el cliente.
+El servidor valida fechas reales, nombre de hasta 120 caracteres e importes numéricos no negativos. Si hay líneas, valida entre 1 y 100, con nombres de hasta 120 caracteres y cantidades enteras positivas, y obtiene los gastos y el trabajo totales de esas líneas. Un PUT sin `items` conserva el desglose de un pedido que ya lo tenga. No acepta costos obligatorios faltantes ni convierte textos numéricos automáticamente. Las ganancias se derivan de los importes, no se aceptan como un campo calculado enviado por el cliente.
 
 Las pruebas cubren pérdidas, trabajo pendiente y cero, rangos inclusivos, semanas entre años, CRUD HTTP, persistencia entre conexiones MongoDB y los recorridos de interfaz en escritorio y móvil.
