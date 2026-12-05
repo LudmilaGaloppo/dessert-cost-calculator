@@ -11,7 +11,7 @@ La sección **Ganancias** registra ventas realizadas, permite corregirlas o elim
 
 Si antes evaluaste un precio manual o sugerido, también podés usar su opción **Registrar venta**: el importe cobrado se completa con ese precio. Si partís directamente del costo, el cobro queda vacío para que ingreses el importe real. El traspaso prepara un borrador protegido contra cambios de sección: la venta se persiste al guardar el pedido.
 
-Al editar un pedido guardado se pueden corregir su nombre, fecha y cobro. Los gastos y el trabajo conservan los valores históricos y no son campos editables. Los pedidos registrados anteriormente con trabajo pendiente mantienen ese dato pendiente, sin convertirlo en cero.
+Al editar un pedido guardado se pueden corregir su nombre, fecha, cobro y contenido: agregar productos, quitarlos y cambiar regalos. Los costos de cada producto existente conservan sus valores históricos; los productos nuevos se calculan con los precios actuales. Los gastos y el trabajo se obtienen de esas líneas y no son campos manuales. Los registros anteriores sin detalle por producto conservan la edición de metadatos y sus costos históricos, incluido el trabajo pendiente.
 
 El alcance de los costos es el de la calculadora actual: ingredientes, energía, packaging y trabajo propio, para venta directa. El registro no agrega automáticamente comisiones, impuestos ni envíos.
 
@@ -32,6 +32,19 @@ Los gastos y la remuneración totales son la suma de los cálculos agregados. Ca
 Si todos los cálculos tienen un precio evaluado, el cobro se completa con la suma de esos precios. Si falta alguno, queda vacío para ingresar el total real. Un cobro total personalizado se conserva al agregar o quitar variedades. Los precios individuales sirven para preparar ese cobro, mientras que la venta guarda un único importe final.
 
 El pedido permanece como borrador durante esta composición. Los costos históricos de cada variedad se guardan junto con la venta, y pueden consultarse después de recargar la aplicación. Las ventas anteriores sin desglose siguen siendo compatibles.
+
+## Corregir un pedido guardado
+
+1. Desplegá el pedido en **Ganancias** y tocá **Editar**.
+2. En **Contenido del pedido**, usá **Quitar** o **Regalo** para corregir los ítems. **Agregar otro sabor** abre la calculadora y permite sumar productos al mismo pedido guardado, incluso con packaging compartido.
+3. Al volver, se conservan el cliente, la fecha, el identificador y los cambios pendientes. Revisá la composición y el total cobrado.
+4. Tocá **Guardar cambios** para actualizar esa venta. No se crea un pedido adicional. Los resúmenes se actualizan después de guardar.
+
+Los ítems anteriores conservan nombres, costos, remuneración, regalos y capacidades históricas. Solo los productos que se agregan se calculan con el catálogo vigente. Las reglas de capacidad y de eliminación de una caja utilizada por otros ítems siguen aplicándose.
+
+Los cambios en el contenido también se protegen al cerrar el editor o cambiar de sección. Cancelar o descartar mantiene la venta original; un fallo al guardar conserva la composición corregida para reintentar.
+
+Los precios evaluados por ítem se guardan en `evaluatedPrice` cuando se dispone de ellos. Si el cobro registrado coincide con la suma de los productos cobrados, se recalcula al agregar, quitar o regalar productos. Si había un cobro personalizado o faltan precios individuales en un pedido anterior, se conserva el cobro registrado y se pide revisarlo. No se deducen precios individuales a partir del costo ni se reparte arbitrariamente el cobro anterior. Un pedido compuesto solo por regalos siempre requiere cobro cero.
 
 ## Varios sabores en una misma caja
 
@@ -58,7 +71,7 @@ En el contenido del borrador, el botón **Regalo**, junto a **Quitar**, marca to
 - El total calculado a partir de precios evaluados excluye las líneas de regalo, aunque su precio todavía esté pendiente. Al desmarcarlas, vuelve a considerar su precio original.
 - Un total personalizado de un pedido mixto se conserva, porque puede incluir descuentos u otros ajustes. La interfaz aclara que hay que revisarlo para que corresponda solo a los productos cobrados.
 - Si todas las líneas son regalos, el cobro se establece en cero y no es editable. La API también rechaza un cobro positivo para un pedido compuesto únicamente por regalos.
-- La marca se conserva al agregar más sabores, guardar y volver a consultar el pedido. En el historial y la edición del registro se muestra el estado guardado.
+- La marca se conserva al agregar más sabores, guardar y volver a consultar el pedido. En el historial se muestra el estado guardado; al editar se puede activar o desactivar el regalo.
 
 `SoldOrderItem.isGift` es un booleano opcional. La ausencia del campo equivale a una línea de venta, lo que mantiene compatibles los pedidos anteriores. Los totales de gastos y trabajo siguen sumando todas las líneas, incluidos los regalos.
 

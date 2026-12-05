@@ -15,6 +15,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 - **Pedidos vendidos y ganancias:** registro desde el costo de una venta calculada, con gastos y remuneración automáticos. Permite sumar varios sabores y cantidades a un único pedido, con su desglose histórico. Se confirma el pedido, la fecha y el cobro total; incluye edición y eliminación, filtros de fechas y resúmenes por pedido, día, semana y mes.
 - **Regalos en pedidos:** cada ítem puede marcarse como regalo sin cargo; sus costos se conservan y su precio se excluye del cobro calculado.
 - **Packaging compartido:** varios sabores pueden incluirse en una caja ya agregada al pedido, respetando su capacidad total y contando una sola vez el envase y sus stickers.
+- **Corrección de pedidos guardados:** permite agregar y quitar productos o cambiar regalos dentro de la misma venta. Conserva los costos históricos existentes y actualiza los resúmenes al guardar los cambios.
 - **Interfaz adaptable:** búsqueda en catálogos, navegación con teclado, vistas de lectura y edición, y protección de cambios sin guardar.
 
 Los datos faltantes se identifican como pendientes y los cálculos incompletos se muestran como parciales. La aplicación distingue un valor pendiente de un cero explícito.

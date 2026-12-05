@@ -19,6 +19,7 @@ Registrar insumos → crear una receta → definir rendimiento y tiempos → con
 | Venta | Cotización por cantidad de unidades y presentación elegida |
 | Precios | Sugerencia por recargo o margen y evaluación de un precio manual |
 | Pedidos vendidos | Composición de un único pedido con varios cálculos de sabores, cantidades y presentaciones, costos automáticos y desglose histórico; confirmación de cliente, fecha y cobro total |
+| Edición de pedidos | Agregar y quitar productos o cambiar regalos de una venta guardada, conservando su identidad y los costos históricos de los ítems existentes |
 | Ganancias | Historial por pedido, día, semana de lunes a domingo y mes, con filtros inclusivos de fechas |
 | Persistencia | Catálogos, recetas, configuración general, notas y pedidos vendidos con importes históricos |
 | Interfaz | Lectura y edición consistentes, búsqueda con teclado y protección de cambios pendientes |
