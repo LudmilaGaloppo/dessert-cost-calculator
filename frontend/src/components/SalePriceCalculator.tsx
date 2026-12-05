@@ -6,6 +6,7 @@ import { parseDecimal, validateDecimalField } from '../utils/ingredient-form';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { NativeSelect } from './ui/native-select';
+import { ExplainedCostRow } from './CostExplanation';
 
 const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const decimal = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
@@ -17,9 +18,9 @@ interface ManualPriceForm { salePrice: string }
 function ProfitBreakdown({ result }: { result: SaleProfit }) {
   return <>
     <dl className="result-breakdown profit-breakdown">
-      <div><dt>{result.profit < 0 ? 'Pérdida estimada' : 'Ganancia total para vos'}</dt><dd>{pesos.format(result.profit)}</dd></div>
-      <div><dt>Remuneración prevista por tu trabajo (incluida en el total)</dt><dd>{result.laborCost === null ? 'Pendiente' : pesos.format(result.laborCost)}</dd></div>
-      <div><dt>Excedente después de remunerarte</dt><dd>{result.surplus === null ? 'Pendiente de valorar tu trabajo' : pesos.format(result.surplus)}</dd></div>
+      <ExplainedCostRow label={result.profit < 0 ? 'Pérdida estimada' : 'Ganancia total para vos'} concept="profit" value={pesos.format(result.profit)} negative={result.profit < 0} />
+      <ExplainedCostRow label="Remuneración prevista por tu trabajo (incluida en el total)" concept="labor" value={result.laborCost === null ? 'Pendiente' : pesos.format(result.laborCost)} />
+      <ExplainedCostRow label="Excedente después de remunerarte" concept="surplus" value={result.surplus === null ? 'Pendiente de valorar tu trabajo' : pesos.format(result.surplus)} negative={result.surplus !== null && result.surplus < 0} />
       <div><dt>Recargo sobre costo total</dt><dd>{result.laborCost === null ? 'Pendiente' : result.markupPercentage === null ? 'No definido (costo cero)' : `${decimal.format(result.markupPercentage)}%`}</dd></div>
       <div><dt>Margen después de remunerarte</dt><dd>{result.laborCost === null ? 'Pendiente' : result.marginPercentage === null ? 'No definido (precio cero)' : `${decimal.format(result.marginPercentage)}%`}</dd></div>
     </dl>
@@ -28,7 +29,7 @@ function ProfitBreakdown({ result }: { result: SaleProfit }) {
 }
 
 /** Simula precios para la cotización actual con un porcentaje o con un precio manual independiente. */
-export default function SalePriceCalculator({ cost, onRecordSale }: { cost: SaleQuoteCost; onRecordSale: (salePrice: number) => void }) {
+export default function SalePriceCalculator({ cost, onRecordSale, addingToOrder = false }: { cost: SaleQuoteCost; onRecordSale: (salePrice: number) => void; addingToOrder?: boolean }) {
   const suggestedForm = useForm<SuggestedPriceForm>({ defaultValues: { percentage: '', basis: 'markup' } });
   const manualForm = useForm<ManualPriceForm>({ defaultValues: { salePrice: '' } });
   const [suggested, setSuggested] = useState<SaleProfit | null>(null);
@@ -84,7 +85,7 @@ export default function SalePriceCalculator({ cost, onRecordSale }: { cost: Sale
         <p className="decimal-help">Precio sugerido{cost.isPartial ? ' provisorio' : ''}</p>
         <p className="result-amount">{pesos.format(suggested.salePrice)}</p>
         <ProfitBreakdown result={suggested} />
-        <Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(suggested.salePrice)}>Registrar venta al precio sugerido</Button>
+        <Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(suggested.salePrice)}>{addingToOrder ? 'Agregar al pedido al precio sugerido' : 'Registrar venta al precio sugerido'}</Button>
       </>}</div>
     </form>
     <form className="nested-card" onSubmit={manualForm.handleSubmit(evaluateManualPrice)} onChange={clearManual} noValidate aria-label="Evaluar precio manual">
@@ -94,7 +95,7 @@ export default function SalePriceCalculator({ cost, onRecordSale }: { cost: Sale
       </label>
       {manualForm.formState.errors.salePrice && <span id="manual-sale-price-error" className="field-error" role="alert">{manualForm.formState.errors.salePrice.message}</span>}
       <Button type="submit" variant="outline" className="save-button">Calcular ganancia</Button>
-      <div aria-live="polite">{manual && <><ProfitBreakdown result={manual} /><Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(manual.salePrice)}>Registrar venta al precio manual</Button></>}</div>
+      <div aria-live="polite">{manual && <><ProfitBreakdown result={manual} /><Button type="button" variant="outline" disabled={cost.isPartial} onClick={() => onRecordSale(manual.salePrice)}>{addingToOrder ? 'Agregar al pedido al precio manual' : 'Registrar venta al precio manual'}</Button></>}</div>
     </form>
     </div><p className="result-footnote">La ganancia total para vos es la venta menos ingredientes, energía y packaging: incluye la remuneración por tu trabajo. El excedente y los porcentajes descuentan esa remuneración. El precio sugerido sigue contemplando tu tarifa para ayudarte a cubrirla. Los importes se muestran con dos decimales, sin redondear a múltiplos. Esta simulación no se guarda. Cuando la venta esté realizada, podés llevarla a Ganancias para revisar y guardar el pedido. Completá todos los costos pendientes para habilitar el registro.</p>
   </section>;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SaleQuoteCost, SoldOrder } from '@dessert-cost/shared';
-import { filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderToForm, totalOrders } from '../src/utils/orders.js';
+import { appendOrderDraft, captureOrderDraft, filterOrders, groupOrders, orderDraftFromQuote, orderInputFromForm, orderToForm, removeOrderDraftItem, totalOrders } from '../src/utils/orders.js';
 
 const order = (id: string, soldOn: string, revenue = 1000, expenses = 400, laborCost: number | null = 200): SoldOrder => ({ id, name: `Pedido ${id}`, soldOn, revenue, expenses, laborCost });
 
@@ -50,19 +50,59 @@ test('el formulario solo pide datos de venta y conserva los costos de origen al 
 test('el pedido reutiliza costos de la cotización sin duplicar trabajo ni redondear y exige costos completos', () => {
   const cost: SaleQuoteCost = { requestedUnits: 6, packageCount: 6, unitProductionCost: 110, productsCost: 660, laborCost: 600, unitPackagingCost: 10, containersCost: 60, stickerCount: 0, stickerCost: 0, packagingCost: 60, quotedCost: 720, isPartial: false, missingInputs: [] };
   const original = structuredClone(cost);
-  const draft = orderDraftFromQuote(cost, '6 cookies · Bolsa');
+  const draft = orderDraftFromQuote(cost, 'Cookies', 'Bolsa');
   assert.equal(draft.revenue, null);
   assert.equal(orderToForm(draft).revenue, '');
   assert.deepEqual({ expenses: draft.expenses, laborCost: draft.laborCost }, { expenses: 120, laborCost: 600 });
   const saved = orderInputFromForm({ ...orderToForm(draft), revenue: '2000' }, draft);
   assert.equal(totalOrders([saved]).profit, 1880);
   assert.equal(totalOrders([saved]).surplus, 1280);
-  assert.equal(orderDraftFromQuote(cost, 'Pedido', 0).revenue, 0);
-  assert.equal(orderDraftFromQuote(cost, 'Pedido', 2000).revenue, 2000);
-  const fractional = orderDraftFromQuote({ ...cost, quotedCost: 721.123456 }, 'Pedido');
+  assert.equal(orderDraftFromQuote(cost, 'Cookies', 'Bolsa', 0).revenue, 0);
+  assert.equal(orderDraftFromQuote(cost, 'Cookies', 'Bolsa', 2000).revenue, 2000);
+  const fractional = orderDraftFromQuote({ ...cost, quotedCost: 721.123456 }, 'Cookies', 'Bolsa');
   assert.equal(fractional.expenses, 721.123456 - 600);
-  assert.equal(orderDraftFromQuote({ ...cost, laborCost: 0 }, 'Pedido').expenses, 720);
-  assert.throws(() => orderDraftFromQuote({ ...cost, isPartial: true }, 'Pedido'));
-  assert.throws(() => orderDraftFromQuote({ ...cost, laborCost: null }, 'Pedido'));
+  assert.equal(orderDraftFromQuote({ ...cost, laborCost: 0 }, 'Cookies', 'Bolsa').expenses, 720);
+  assert.throws(() => orderDraftFromQuote({ ...cost, isPartial: true }, 'Cookies', 'Bolsa'));
+  assert.throws(() => orderDraftFromQuote({ ...cost, laborCost: null }, 'Cookies', 'Bolsa'));
   assert.deepEqual(cost, original);
+});
+
+test('suma tres sabores en un pedido, conserva cliente y fecha, y permite quitar cálculos', () => {
+  const cost: SaleQuoteCost = { requestedUnits: 5, packageCount: 5, unitProductionCost: 110, productsCost: 550, laborCost: 500, unitPackagingCost: 10, containersCost: 50, stickerCount: 0, stickerCost: 0, packagingCost: 50, quotedCost: 600, isPartial: false, missingInputs: [] };
+  const first = orderDraftFromQuote(cost, 'Triple choco', 'Bolsa', 1500);
+  const captured = captureOrderDraft(first, { name: 'Ana', soldOn: '2026-12-01', revenue: '1500' });
+  const second = orderDraftFromQuote({ ...cost, requestedUnits: 8, quotedCost: 960, laborCost: 800 }, 'Chips', 'Bolsa', 2400);
+  const third = orderDraftFromQuote({ ...cost, requestedUnits: 3, quotedCost: 360, laborCost: 300 }, 'Pistacho', 'Bolsa', 900);
+  const original = structuredClone(captured);
+  const combined = appendOrderDraft(appendOrderDraft(captured, second), third);
+  assert.equal(combined.items.length, 3);
+  assert.deepEqual(combined.items.map(({ quantity }) => quantity), [5, 8, 3]);
+  assert.equal(combined.expenses, 320);
+  assert.equal(combined.laborCost, 1600);
+  assert.deepEqual(orderToForm(combined), { name: 'Ana', soldOn: '2026-12-01', revenue: '4800' });
+  const saved = orderInputFromForm(orderToForm(combined), combined);
+  assert.equal(totalOrders([saved]).count, 1);
+  assert.equal(totalOrders([saved]).profit, 4480);
+  assert.equal(totalOrders([saved]).surplus, 2880);
+  const removed = removeOrderDraftItem(combined, 1);
+  assert.equal(removed.expenses, 160);
+  assert.equal(removed.laborCost, 800);
+  assert.equal(orderToForm(removed).revenue, '2400');
+  assert.deepEqual(captured, original);
+  assert.throws(() => removeOrderDraftItem(first, 0));
+  assert.throws(() => removeOrderDraftItem(combined, 5));
+  assert.throws(() => appendOrderDraft({ ...first, items: Array.from({ length: 100 }, () => first.items[0]) }, second));
+});
+
+test('conserva el cobro total personalizado al agregar, volver o quitar; no inventa precios de líneas pendientes', () => {
+  const cost: SaleQuoteCost = { requestedUnits: 1, packageCount: 1, unitProductionCost: 10, productsCost: 10, laborCost: 0, unitPackagingCost: 0, containersCost: 0, stickerCount: 0, stickerCost: 0, packagingCost: 0, quotedCost: 10, isPartial: false, missingInputs: [] };
+  const first = orderDraftFromQuote(cost, 'Chips', 'Bolsa', 100);
+  const custom = captureOrderDraft(first, { name: 'Ana', soldOn: '', revenue: '5000,50' });
+  const addition = orderDraftFromQuote(cost, 'Pistacho', 'Bolsa');
+  const combined = appendOrderDraft(custom, addition);
+  assert.deepEqual(orderToForm(combined), custom.formValues);
+  assert.equal(orderToForm(removeOrderDraftItem(combined, 1)).revenue, '5000,50');
+  const auto = appendOrderDraft(first, addition);
+  assert.equal(orderToForm(auto).revenue, '');
+  assert.equal(orderToForm(captureOrderDraft(first, { ...orderToForm(first), revenue: '0' })).revenue, '0');
 });

@@ -1,12 +1,19 @@
-import type { SaleQuoteCost, SoldOrder, SoldOrderInput } from '@dessert-cost/shared';
+import type { SaleQuoteCost, SoldOrder, SoldOrderInput, SoldOrderItem } from '@dessert-cost/shared';
 import { calendarDateKey, isCalendarDate, parseCalendarDate, shiftCalendarDay } from './calendar.js';
 import { parseDecimal, validateDecimalField } from './ingredient-form.js';
 
 export type ProfitPeriod = 'order' | 'day' | 'week' | 'month';
 export interface OrderFormValues { name: string; soldOn: string; revenue: string }
-export type OrderCostSnapshot = Pick<SoldOrderInput, 'expenses' | 'laborCost'>;
+export type OrderCostSnapshot = Pick<SoldOrderInput, 'expenses' | 'laborCost' | 'items'>;
 /** El importe cobrado puede completarse después de calcular el costo de la venta. */
-export interface SoldOrderDraft extends Omit<SoldOrderInput, 'revenue'> { revenue: number | null }
+export interface SoldOrderDraft extends Omit<SoldOrderInput, 'revenue'> {
+  revenue: number | null;
+  items: readonly SoldOrderItem[];
+  /** Precios evaluados por cálculo; el cobro final sigue siendo único y editable. */
+  quotePrices: readonly (number | null)[];
+  formValues?: OrderFormValues;
+  revenueOverridden?: boolean;
+}
 export interface OrderTotals { count: number; revenue: number; expenses: number; profit: number; laborCost: number | null; surplus: number | null; pendingLabor: number }
 export interface ProfitGroup extends OrderTotals { key: string; orders: SoldOrder[] }
 
@@ -14,7 +21,8 @@ export function emptyOrderForm(): OrderFormValues {
   return { name: '', soldOn: calendarDateKey(new Date()), revenue: '' };
 }
 
-export function orderToForm(order: SoldOrderDraft): OrderFormValues {
+export function orderToForm(order: Omit<SoldOrderInput, 'revenue'> & { revenue: number | null; formValues?: OrderFormValues }): OrderFormValues {
+  if (order.formValues) return { ...order.formValues };
   return { name: order.name, soldOn: order.soldOn, revenue: order.revenue === null ? '' : String(order.revenue) };
 }
 
@@ -28,13 +36,46 @@ export function orderInputFromForm(values: OrderFormValues, costs: OrderCostSnap
   for (const value of [costs.expenses, ...(costs.laborCost === null ? [] : [costs.laborCost])]) {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('El pedido debe conservar costos válidos del cálculo de la venta.');
   }
-  return { name, soldOn: values.soldOn, revenue: parseDecimal(values.revenue, 'el importe cobrado'), expenses: costs.expenses, laborCost: costs.laborCost };
+  const snapshot = costs.items ? orderCostsFromItems(costs.items) : costs;
+  return { name, soldOn: values.soldOn, revenue: parseDecimal(values.revenue, 'el importe cobrado'), expenses: snapshot.expenses, laborCost: snapshot.laborCost, ...(snapshot.items ? { items: snapshot.items.map((item) => ({ ...item })) } : {}) };
 }
 
 /** Transfiere una cotización completa sin redondear ni volver a pedir sus costos. */
-export function orderDraftFromQuote(cost: SaleQuoteCost, name: string, revenue: number | null = null): SoldOrderDraft {
+export function orderDraftFromQuote(cost: SaleQuoteCost, recipeName: string, packagingName: string, revenue: number | null = null): SoldOrderDraft {
   if (cost.isPartial || cost.laborCost === null) throw new Error('Completá los costos de la venta antes de agregarla como pedido.');
-  return { name: name.slice(0, 120), soldOn: calendarDateKey(new Date()), revenue, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost };
+  const item: SoldOrderItem = { recipeName, packagingName, quantity: cost.requestedUnits, expenses: cost.quotedCost - cost.laborCost, laborCost: cost.laborCost };
+  return { name: `${cost.requestedUnits} cookies de ${recipeName} · ${packagingName}`.slice(0, 120), soldOn: calendarDateKey(new Date()), revenue, ...orderCostsFromItems([item]), items: [item], quotePrices: [revenue] };
+}
+
+export function orderCostsFromItems(items: readonly SoldOrderItem[]): OrderCostSnapshot {
+  if (items.length === 0 || items.length > 100) throw new Error('El pedido debe tener entre 1 y 100 cálculos.');
+  const expenses = items.reduce((sum, item) => sum + item.expenses, 0);
+  const laborCost = items.reduce((sum, item) => sum + item.laborCost, 0);
+  if (!Number.isFinite(expenses) || !Number.isFinite(laborCost)) throw new Error('Los costos totales del pedido deben ser finitos.');
+  return { expenses, laborCost, items };
+}
+
+/** Guarda también campos todavía incompletos al volver a la calculadora. */
+export function captureOrderDraft(draft: SoldOrderDraft, values: OrderFormValues): SoldOrderDraft {
+  return { ...draft, formValues: { ...values }, revenueOverridden: draft.revenueOverridden || values.revenue !== (draft.revenue === null ? '' : String(draft.revenue)) };
+}
+
+function updateDraftItems(draft: SoldOrderDraft, items: readonly SoldOrderItem[], quotePrices: readonly (number | null)[]): SoldOrderDraft {
+  const revenue = quotePrices.every((price) => price !== null) ? quotePrices.reduce<number>((sum, price) => sum + (price ?? 0), 0) : null;
+  const formValues = draft.formValues ? { ...draft.formValues, revenue: draft.revenueOverridden ? draft.formValues.revenue : revenue === null ? '' : String(revenue) } : undefined;
+  return { ...draft, ...orderCostsFromItems(items), items, quotePrices, revenue, ...(formValues ? { formValues } : {}) };
+}
+
+/** Suma cálculos a una única venta, conservando cliente, fecha y cobro final personalizado. */
+export function appendOrderDraft(draft: SoldOrderDraft, addition: SoldOrderDraft): SoldOrderDraft {
+  const next = updateDraftItems(draft, [...draft.items, ...addition.items], [...draft.quotePrices, ...addition.quotePrices]);
+  const name = 'Pedido de cookies';
+  return { ...next, name, ...(next.formValues ? { formValues: { ...next.formValues, name: next.formValues.name === draft.name ? name : next.formValues.name } } : {}) };
+}
+
+export function removeOrderDraftItem(draft: SoldOrderDraft, index: number): SoldOrderDraft {
+  if (!Number.isInteger(index) || index < 0 || index >= draft.items.length) throw new Error('El cálculo no existe.');
+  return updateDraftItems(draft, draft.items.filter((_item, position) => position !== index), draft.quotePrices.filter((_price, position) => position !== index));
 }
 
 /** La ganancia incluye el trabajo propio; si falta valorarlo, el excedente permanece pendiente. */

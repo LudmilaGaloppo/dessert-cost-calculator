@@ -4,7 +4,7 @@ import { useState } from 'react';
 import PackagingCalculator from './pages/PackagingCalculator';
 import CalendarNotes from './pages/CalendarNotes';
 import OrderProfits from './pages/OrderProfits';
-import type { SoldOrderDraft } from './utils/orders';
+import { appendOrderDraft, type SoldOrderDraft } from './utils/orders';
 import { Button } from './components/ui/button';
 import { useNavigationGuard } from './components/UnsavedChanges';
 
@@ -18,6 +18,13 @@ export default function App() {
     if (next === page) return;
     requestDiscard(() => { setOrderDraft(null); setPage(next); requestAnimationFrame(() => document.getElementById('main')?.focus()); });
   }
+  function openDraft() {
+    setPage('profits'); requestAnimationFrame(() => document.getElementById('main')?.focus());
+  }
+  function addCalculation(addition: SoldOrderDraft) {
+    setOrderDraft((current) => current ? appendOrderDraft(current, addition) : addition);
+    openDraft();
+  }
   return <>
     <a href="#main" className="skip-link">Ir al contenido</a>
     <header className="topbar">
@@ -30,6 +37,6 @@ export default function App() {
         <Button variant="ghost" disabled={busy} aria-current={page === 'profits' ? 'page' : undefined} onClick={() => navigate('profits')}>Ganancias</Button>
       </nav>
     </header>
-    {page === 'supplies' ? <IngredientCalculator /> : page === 'recipes' ? <RecipeEditor /> : page === 'packaging' ? <PackagingCalculator onRecordSale={(draft) => { setOrderDraft(draft); setPage('profits'); requestAnimationFrame(() => document.getElementById('main')?.focus()); }} /> : page === 'calendar' ? <CalendarNotes /> : <OrderProfits initialDraft={orderDraft} onStartOrder={() => navigate('packaging')} />}
+    {page === 'supplies' ? <IngredientCalculator /> : page === 'recipes' ? <RecipeEditor /> : page === 'packaging' ? <PackagingCalculator onRecordSale={addCalculation} pendingOrder={orderDraft} onReturnToOrder={openDraft} /> : page === 'calendar' ? <CalendarNotes /> : <OrderProfits initialDraft={orderDraft} onStartOrder={() => navigate('packaging')} onContinueOrder={(draft) => { setOrderDraft(draft); setPage('packaging'); requestAnimationFrame(() => document.getElementById('main')?.focus()); }} onDraftFinished={() => setOrderDraft(null)} />}
   </>;
 }

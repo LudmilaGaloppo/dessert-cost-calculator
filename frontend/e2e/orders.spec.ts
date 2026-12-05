@@ -29,7 +29,10 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
       return route.fulfill({ json: { order } });
     }
     if (path === '/api/supplies') return route.fulfill({ json: { supplies: [{ id: 'flour', name: 'Harina', purchaseQuantity: 1, purchaseUnit: 'kg', purchasePrice: 1000 }] } });
-    if (path === '/api/recipes') return route.fulfill({ json: { recipes: [{ id: 'cookies', name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120, unit: 'g' }] }] } });
+    if (path === '/api/recipes') return route.fulfill({ json: { recipes: [
+      { id: 'cookies', name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120, unit: 'g' }] },
+      ...['Triple choco', 'Chips', 'Pistacho'].map((name, index) => ({ id: `flavor-${index}`, name, yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120 * (index + 1), unit: 'g' }] })),
+    ] } });
     if (path === '/api/packaging') return route.fulfill({ json: { packaging: [{ id: 'bag', name: 'Bolsa', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1000, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 0 }] } });
     if (path === '/api/settings/costs') return route.fulfill({ json: { settings: { hourlyRate, gasDailyAverage: 0, electricityDailyAverage: 0 } } });
     if (path === '/api/settings/stickers') return route.fulfill({ json: { stickers: { name: null, purchaseQuantity: null, purchasePrice: null } } });
@@ -146,15 +149,15 @@ test('conserva el borrador ante errores, reintenta la lectura y protege los camb
   expect(api.errors).toEqual([]);
 });
 
-async function quote(page: Page, salePrice?: number) {
+async function quote(page: Page, salePrice?: number, recipeName = 'Cookies', quantity = 6) {
   await page.getByRole('button', { name: 'Packaging', exact: true }).click();
-  for (const [id, query] of [['quote-recipe', 'Cookies'], ['quote-packaging', 'Bolsa']]) {
+  for (const [id, query] of [['quote-recipe', recipeName], ['quote-packaging', 'Bolsa']]) {
     const input = page.locator('#' + id);
     await input.fill(query);
     await expect(page.getByRole('option').first()).toBeVisible();
     await input.press('ArrowDown'); await input.press('Enter');
   }
-  await page.getByLabel('3. Cantidad de cookies', { exact: true }).fill('6');
+  await page.getByLabel('3. Cantidad de cookies', { exact: true }).fill(String(quantity));
   await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
   if (salePrice !== undefined) {
     await page.getByLabel('Precio manual por toda la cotización (ARS)', { exact: true }).fill(String(salePrice));
@@ -209,5 +212,81 @@ test('registra el precio sugerido con trabajo cero sin pedir costos manuales', a
   await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
   await expect.poll(() => api.read()).toHaveLength(1);
   expect(api.read()[0]).toMatchObject({ revenue: 180, expenses: 120, laborCost: 0 });
+  expect(api.errors).toEqual([]);
+});
+
+test('reúne triple choco, chips y pistacho en un único pedido y conserva cliente, fecha y cobro', async ({ page }, testInfo) => {
+  const api = await setup(page);
+  await quote(page, undefined, 'Triple choco', 5);
+  await page.getByRole('button', { name: 'Agregar como pedido vendido', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByLabel('Pedido o cliente', { exact: true }).fill('Pedido mixto de Ana');
+  await form.getByLabel('Fecha de venta', { exact: true }).fill('2026-12-03');
+  await form.getByLabel('Total cobrado (ARS)', { exact: true }).fill('12000,50');
+  for (const [recipeName, quantity] of [['Chips', 8], ['Pistacho', 3]] as const) {
+    await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+    await expect(page.getByLabel('Pedido en preparación')).toContainText('Pedido mixto de Ana');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await quote(page, undefined, recipeName, quantity);
+    await page.getByRole('button', { name: 'Agregar al pedido en preparación', exact: true }).click();
+    await expect(form.getByLabel('Pedido o cliente', { exact: true })).toHaveValue('Pedido mixto de Ana');
+    await expect(form.getByLabel('Fecha de venta', { exact: true })).toHaveValue('2026-12-03');
+    await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('12000,50');
+  }
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(3);
+  await expect(form.getByLabel('Costos calculados de la venta')).toContainText(pesos(2060));
+  await expect(form.getByLabel('Costos calculados de la venta')).toContainText(pesos(460));
+  expect(api.read()).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('pedido-mixto.png'), fullPage: true });
+  api.failWrite();
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Reintentá');
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(3);
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect.poll(() => api.read()).toHaveLength(1);
+  expect(api.read()[0]).toMatchObject({ name: 'Pedido mixto de Ana', soldOn: '2026-12-03', revenue: 12000.5, expenses: 460, laborCost: 1600 });
+  expect(api.read()[0].items?.map(({ quantity }) => quantity)).toEqual([5, 8, 3]);
+  api.rate(9999);
+  await page.reload(); await openProfits(page);
+  await expect(page.getByLabel('Totales del período')).toContainText('1 pedido vendido');
+  await expect(page.getByLabel('Totales del período')).toContainText(pesos(11540.5));
+  const article = page.getByRole('article', { name: 'Pedido mixto de Ana', exact: true });
+  await expect(article.getByLabel('Composición del pedido').locator('li')).toHaveCount(3);
+  await expect(article).toContainText('8 cookies · Chips');
+  await expect(article).toContainText(pesos(9940.5));
+  expect(api.errors).toEqual([]);
+});
+
+test('vuelve al pedido sin perderlo, descarta cálculos no agregados y quita una línea antes de guardar', async ({ page }) => {
+  const api = await setup(page);
+  await quote(page, 1000, 'Triple choco', 5);
+  await page.getByRole('button', { name: 'Registrar venta al precio manual', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await page.getByRole('button', { name: 'Volver al pedido', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('1000');
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, 2000, 'Chips', 8);
+  await page.getByRole('button', { name: 'Volver al pedido', exact: true }).click();
+  await page.getByRole('button', { name: 'Seguir editando', exact: true }).click();
+  await expect(page.getByLabel('Pedido en preparación')).toBeVisible();
+  await page.getByRole('button', { name: 'Volver al pedido', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar cambios', exact: true }).click();
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(1);
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('1000');
+  await form.getByRole('button', { name: 'Agregar otro sabor', exact: true }).click();
+  await quote(page, 2000, 'Chips', 8);
+  await page.getByRole('button', { name: 'Agregar al pedido al precio manual', exact: true }).click();
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('3000');
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(2);
+  await form.getByRole('button', { name: 'Quitar cálculo 2: Chips', exact: true }).click();
+  await expect(form.getByLabel('Composición del pedido').locator('li')).toHaveCount(1);
+  await expect(form.getByLabel('Total cobrado (ARS)', { exact: true })).toHaveValue('1000');
+  await expect(form.getByRole('button', { name: 'Quitar cálculo 1: Triple choco', exact: true })).toBeDisabled();
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect.poll(() => api.read()).toHaveLength(1);
+  expect(api.read()[0].items).toHaveLength(1);
+  expect(api.read()[0]).toMatchObject({ revenue: 1000, expenses: 100, laborCost: 500 });
   expect(api.errors).toEqual([]);
 });

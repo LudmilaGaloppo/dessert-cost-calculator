@@ -3,7 +3,9 @@ import { useForm } from 'react-hook-form';
 import { Pencil, Plus, RefreshCw, Trash2, TrendingUp } from 'lucide-react';
 import type { SoldOrder } from '@dessert-cost/shared';
 import { deleteOrder, listOrders, saveOrder } from '../services/orders';
-import { emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderToForm, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
+import { captureOrderDraft, emptyOrderForm, filterOrders, groupOrders, orderInputFromForm, orderToForm, removeOrderDraftItem, totalOrders, type OrderCostSnapshot, type OrderFormValues, type ProfitPeriod, type SoldOrderDraft } from '../utils/orders';
+import OrderItems from '../components/OrderItems';
+import CostExplanation, { ExplainedCostRow } from '../components/CostExplanation';
 import { isCalendarDate, parseCalendarDate, shiftCalendarDay } from '../utils/calendar';
 import { validateDecimalField } from '../utils/ingredient-form';
 import { useUnsavedChanges } from '../components/UnsavedChanges';
@@ -28,7 +30,7 @@ function periodLabel(key: string, period: ProfitPeriod): string {
   return dayFormat.format(parseCalendarDate(key));
 }
 
-export default function OrderProfits({ initialDraft, onStartOrder }: { initialDraft?: SoldOrderDraft | null; onStartOrder: () => void }) {
+export default function OrderProfits({ initialDraft, onStartOrder, onContinueOrder, onDraftFinished }: { initialDraft?: SoldOrderDraft | null; onStartOrder: () => void; onContinueOrder: (draft: SoldOrderDraft) => void; onDraftFinished: () => void }) {
   const [orders, setOrders] = useState<SoldOrder[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [period, setPeriod] = useState<ProfitPeriod>('order');
@@ -40,7 +42,8 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [importPending, setImportPending] = useState(Boolean(initialDraft));
-  const [costs, setCosts] = useState<OrderCostSnapshot | null>(initialDraft ? { expenses: initialDraft.expenses, laborCost: initialDraft.laborCost } : null);
+  const [costs, setCosts] = useState<OrderCostSnapshot | null>(initialDraft ? { expenses: initialDraft.expenses, laborCost: initialDraft.laborCost, items: initialDraft.items } : null);
+  const [draft, setDraft] = useState(initialDraft ?? null);
   const [orderToDelete, setOrderToDelete] = useState<SoldOrder | null>(null);
   const requestInProgress = useRef(false);
   const focusDraftOnLoad = useRef(Boolean(initialDraft));
@@ -79,7 +82,8 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
   function edit(order?: SoldOrder) {
     confirmDiscard(() => {
       setSelectedId(order?.id ?? ''); reset(order ? orderToForm(order) : emptyOrderForm());
-      setCosts(order ? { expenses: order.expenses, laborCost: order.laborCost } : null);
+      setCosts(order ? { expenses: order.expenses, laborCost: order.laborCost, items: order.items } : null);
+      setDraft(null); onDraftFinished();
       setImportPending(false); setError(''); setMessage('');
       requestAnimationFrame(() => document.getElementById('order-name')?.focus());
     });
@@ -92,9 +96,17 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
       const saved = await saveOrder(orderInputFromForm(values, costs), selectedId || undefined);
       setOrders((current) => [...current.filter((order) => order.id !== saved.id), saved]);
       setSelectedId(saved.id); reset(orderToForm(saved)); setImportPending(false);
+      setCosts({ expenses: saved.expenses, laborCost: saved.laborCost, items: saved.items }); setDraft(null); onDraftFinished();
       setMessage('Pedido guardado. Las ganancias ya están actualizadas.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo guardar el pedido.'); }
     finally { requestInProgress.current = false; setBusy(false); }
+  }
+
+  function removeCalculation(index: number) {
+    if (!draft) return;
+    const next = removeOrderDraftItem(captureOrderDraft(draft, form.getValues()), index);
+    setDraft(next); setCosts({ expenses: next.expenses, laborCost: next.laborCost, items: next.items });
+    reset(orderToForm(next)); setImportPending(true); setError(''); setMessage('');
   }
 
   async function remove() {
@@ -136,10 +148,10 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
         </div>
         {loading ? <p className="decimal-help" role="status">Cargando pedidos…</p> : loaded && !invalidRange && <>
           <dl className="profit-summary" aria-label="Totales del período">
-            <div className="profit-summary-main"><dt>Ganancia total para vos</dt><dd className={totals.profit < 0 ? 'profit-loss' : ''}>{pesos.format(totals.profit)}</dd><small>{totals.count} {totals.count === 1 ? 'pedido vendido' : 'pedidos vendidos'}</small></div>
-            <div><dt>Total cobrado</dt><dd>{pesos.format(totals.revenue)}</dd></div>
-            <div><dt>Gastos sin tu trabajo</dt><dd>{pesos.format(totals.expenses)}</dd></div>
-            <div><dt>Excedente después de remunerarte</dt><dd className={totals.surplus !== null && totals.surplus < 0 ? 'profit-loss' : ''}>{totals.surplus === null ? 'Pendiente' : pesos.format(totals.surplus)}</dd></div>
+            <div className="profit-summary-main"><dt>Ganancia total para vos<CostExplanation concept="profit" /></dt><dd className={totals.profit < 0 ? 'profit-loss' : ''}>{pesos.format(totals.profit)}</dd><small>{totals.count} {totals.count === 1 ? 'pedido vendido' : 'pedidos vendidos'}</small></div>
+            <div><dt>Total cobrado<CostExplanation concept="revenue" /></dt><dd>{pesos.format(totals.revenue)}</dd></div>
+            <div><dt>Gastos sin tu trabajo<CostExplanation concept="expenses" /></dt><dd>{pesos.format(totals.expenses)}</dd></div>
+            <div><dt>Excedente después de remunerarte<CostExplanation concept="surplus" /></dt><dd className={totals.surplus !== null && totals.surplus < 0 ? 'profit-loss' : ''}>{totals.surplus === null ? 'Pendiente' : pesos.format(totals.surplus)}</dd></div>
           </dl>
           {totals.pendingLabor > 0 && <p className="section-help">Falta valorar tu trabajo en {totals.pendingLabor} {totals.pendingLabor === 1 ? 'pedido' : 'pedidos'}. La ganancia total ya puede verse; el excedente del período queda pendiente.</p>}
           {(from || to) && <p className="section-help">Los totales y cada grupo incluyen únicamente ventas dentro del rango elegido.</p>}
@@ -147,7 +159,14 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
             <div className="profit-groups">{groups.map((group) => <article key={group.key} className="catalog-card profit-group" aria-label={period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}>
               <div className="profit-group-heading"><div><h3>{period === 'order' ? group.orders[0].name : periodLabel(group.key, period)}</h3><p>{period === 'order' ? dayFormat.format(parseCalendarDate(group.orders[0].soldOn)) : `${group.count} ${group.count === 1 ? 'pedido' : 'pedidos'}`}</p></div>
                 <div className="profit-group-amount"><span>{group.profit < 0 ? 'Pérdida' : 'Ganancia total'}</span><strong className={group.profit < 0 ? 'profit-loss' : ''}>{pesos.format(group.profit)}</strong></div></div>
-              <dl className="result-breakdown"><div><dt>Cobrado</dt><dd>{pesos.format(group.revenue)}</dd></div><div><dt>Gastos sin tu trabajo</dt><dd>{pesos.format(group.expenses)}</dd></div><div><dt>Tu remuneración (incluida en la ganancia)</dt><dd>{group.laborCost === null ? 'Pendiente' : pesos.format(group.laborCost)}</dd></div><div><dt>Excedente después de remunerarte</dt><dd className={group.surplus !== null && group.surplus < 0 ? 'profit-loss' : ''}>{group.surplus === null ? 'Pendiente' : pesos.format(group.surplus)}</dd></div></dl>
+              <CostExplanation concept="profit" />
+              <dl className="result-breakdown">
+                <ExplainedCostRow label="Cobrado" concept="revenue" value={pesos.format(group.revenue)} />
+                <ExplainedCostRow label="Gastos sin tu trabajo" concept="expenses" value={pesos.format(group.expenses)} />
+                <ExplainedCostRow label="Tu remuneración (incluida en la ganancia)" concept="labor" value={group.laborCost === null ? 'Pendiente' : pesos.format(group.laborCost)} />
+                <ExplainedCostRow label="Excedente después de remunerarte" concept="surplus" value={group.surplus === null ? 'Pendiente' : pesos.format(group.surplus)} negative={group.surplus !== null && group.surplus < 0} />
+              </dl>
+              {period === 'order' && group.orders[0].items && <OrderItems items={group.orders[0].items} />}
               {period === 'order' ? orderActions(group.orders[0]) : <details className="profit-order-details"><summary>Ver pedidos ({group.count})</summary>{group.orders.map((order) => <div key={order.id} className="profit-order-row"><div><strong>{order.name}</strong><p>{dayFormat.format(parseCalendarDate(order.soldOn))} · Ganancia: {pesos.format(order.revenue - order.expenses)}</p></div>{orderActions(order)}</div>)}</details>}
             </article>)}</div>}
         </>}
@@ -156,18 +175,27 @@ export default function OrderProfits({ initialDraft, onStartOrder }: { initialDr
         <fieldset className="form-controls" disabled={busy || loading || !loaded}>
           <div className="card-heading"><h2>{selectedId ? 'Editar pedido vendido' : 'Registrar pedido vendido'}</h2></div>
           <p className="section-help">{selectedId ? 'Podés corregir el pedido, la fecha y el cobro. Se conservan los costos históricos de esta venta.' : 'El costo y tu remuneración ya vienen del cálculo de la venta. Solo confirmá el pedido, la fecha y cuánto cobraste.'}</p>
+          {costs.items && <OrderItems items={costs.items} disabled={busy || loading} onRemove={draft && !selectedId ? removeCalculation : undefined} />}
+          {draft && !selectedId && <div className="order-add-calculation"><Button type="button" variant="outline" disabled={draft.items.length >= 100} onClick={() => onContinueOrder(captureOrderDraft(draft, form.getValues()))}><Plus aria-hidden="true" />Agregar otro sabor</Button><p className="section-help">Cada cálculo incluye su presentación y packaging. Todos se guardan como un solo pedido.</p></div>}
           <label className="field">Pedido o cliente<Input id="order-name" {...register('name', { validate: (value) => (value.trim().length > 0 && value.trim().length <= 120) || 'Ingresá un nombre de entre 1 y 120 caracteres.' })} aria-invalid={Boolean(errors.name)} aria-describedby="order-name-error" placeholder="Por ejemplo, caja de cookies · Ana" /></label>
           {errors.name && <span id="order-name-error" className="field-error" role="alert">{errors.name.message}</span>}
           <label className="field price-field">Fecha de venta<Input type="date" min="0001-01-01" max="9999-12-31" {...register('soldOn', { validate: (value) => isCalendarDate(value) || 'Ingresá una fecha de venta válida.' })} aria-invalid={Boolean(errors.soldOn)} aria-describedby="order-date-error" /></label>
           {errors.soldOn && <span id="order-date-error" className="field-error" role="alert">{errors.soldOn.message}</span>}
           <label className="field price-field">Total cobrado (ARS)<Input {...register('revenue', { validate: (value) => validateDecimalField(value, 'el importe cobrado') })} inputMode="decimal" aria-invalid={Boolean(errors.revenue)} aria-describedby="order-revenue-error" /></label>
+          {costs.items && costs.items.length > 1 && <p className="section-help profit-field-help">Importe final por todo el pedido, con sus {costs.items.length} cálculos.</p>}
           {errors.revenue && <span id="order-revenue-error" className="field-error" role="alert">{errors.revenue.message}</span>}
           <p className="decimal-help">Podés usar coma o punto decimal, sin separador de miles.</p>
           <section className="order-saved-costs" aria-label={selectedId ? 'Costos guardados del pedido' : 'Costos calculados de la venta'}><h3>{selectedId ? 'Costos de esta venta' : 'Ya calculado para este pedido'}</h3>
-            <dl className="result-breakdown"><div><dt>Costo total, incluido tu trabajo</dt><dd>{costs.laborCost === null ? 'Parcial' : pesos.format(costs.expenses + costs.laborCost)}</dd></div><div><dt>Gastos sin tu trabajo</dt><dd>{pesos.format(costs.expenses)}</dd></div><div><dt>Tu remuneración (incluida en el costo)</dt><dd>{costs.laborCost === null ? 'Pendiente' : pesos.format(costs.laborCost)}</dd></div></dl>
+            <dl className="result-breakdown">
+              <ExplainedCostRow label="Costo total, incluido tu trabajo" concept="total" value={costs.laborCost === null ? 'Parcial' : pesos.format(costs.expenses + costs.laborCost)} />
+              <ExplainedCostRow label="Gastos sin tu trabajo" concept="expenses" value={pesos.format(costs.expenses)} />
+              <ExplainedCostRow label="Tu remuneración (incluida en el costo)" concept="labor" value={costs.laborCost === null ? 'Pendiente' : pesos.format(costs.laborCost)} />
+            </dl>
             <p className="section-help">Estos importes se conservan al guardar, aunque después cambien tus precios.</p>
           </section>
-          {preview && <div className="profit-preview" aria-live="polite"><p>Ganancia de este pedido</p><strong className={preview.profit < 0 ? 'profit-loss' : ''}>{pesos.format(preview.profit)}</strong><p>Excedente: {preview.surplus === null ? 'pendiente de valorar tu trabajo' : pesos.format(preview.surplus)}</p></div>}
+          {preview && <div className="profit-preview" aria-live="polite"><p>Ganancia de este pedido</p><CostExplanation concept="profit" /><strong className={preview.profit < 0 ? 'profit-loss' : ''}>{pesos.format(preview.profit)}</strong>
+            <div className="profit-preview-surplus"><p>Excedente después de remunerarte</p><CostExplanation concept="surplus" /><strong className={preview.surplus !== null && preview.surplus < 0 ? 'profit-loss' : ''}>{preview.surplus === null ? 'Pendiente de valorar tu trabajo' : pesos.format(preview.surplus)}</strong></div>
+          </div>}
           <div className="form-actions editor-actions"><Button type="submit">{busy ? 'Guardando…' : selectedId ? 'Guardar cambios' : 'Guardar pedido vendido'}</Button><Button type="button" variant="outline" onClick={() => edit()}>Cerrar</Button></div>
         </fieldset>
       </form> : <aside className="catalog-card profit-editor"><h2>Del cálculo al pedido</h2><p className="section-help">Usá la misma calculadora de venta: elegí receta, presentación y cantidad. Después, agregá el resultado como pedido vendido.</p><p className="section-help">Los gastos y tu remuneración se completan automáticamente. Solo confirmás la fecha y el importe cobrado.</p><Button disabled={busy || loading} onClick={onStartOrder}>Calcular una venta</Button></aside>}

@@ -137,6 +137,11 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .result-breakdown > div { display: flex; justify-content: space-between; gap: 18px; align-items: baseline; }
 .result-breakdown dt { color: #68505b; }
 .result-breakdown dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; flex-shrink: 0; max-width: 48%; }
+.cost-explanation { display: block; margin-top: 7px; color: #71636c; font-size: .78rem; line-height: 1.6; font-weight: 400; letter-spacing: normal; }
+.result-breakdown > .explained-cost-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
+.result-breakdown .explained-cost-row > dd { max-width: none; }
+.explained-cost-row > .cost-row-help { grid-column: 1 / -1; text-align: left; font-weight: 400; }
+.cost-row-help .cost-explanation { margin-top: 0; }
 .profit-breakdown > div:first-child { background: #f5e9ee; border-radius: 10px; padding: 16px; font-size: 1.125rem; }
 .profit-breakdown > div:first-child dt, .profit-breakdown > div:first-child dd { color: #632c40; font-weight: 700; }
 .scope-note { padding: 26px 8px 18px; }
@@ -167,11 +172,27 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .profit-preview { padding: 18px; background: var(--secondary); border-radius: 12px; }
 .profit-preview p { font-size: .8rem; line-height: 1.6; margin: 0; color: #69565f; }
 .profit-preview strong { display: block; font-size: 1.65rem; margin: 8px 0; overflow-wrap: anywhere; }
+.profit-preview-surplus { border-top: 1px solid #dac4cc; margin-top: 16px; padding-top: 16px; }
+.profit-preview-surplus strong { font-size: 1.15rem; }
 .profit-order-details summary { cursor: pointer; color: var(--primary); padding: 10px 0; font-size: .9rem; font-weight: 600; }
 .profit-order-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0; border-top: 1px solid var(--border); }
 .profit-order-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
 .profit-order-row .form-actions { flex-wrap: nowrap; gap: 0; }
 .profit-order-row button { padding-left: 10px; padding-right: 10px; }
+.pending-order-banner { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 26px; background: var(--secondary); }
+.pending-order-banner h2 { margin: 0 0 10px; overflow-wrap: anywhere; }
+.pending-order-banner p { color: var(--muted-foreground); font-size: .875rem; line-height: 1.6; margin: 6px 0 0; }
+.pending-order-banner > button { flex-shrink: 0; }
+.order-items { margin: 20px 0; }
+.order-items h3 { font-size: .95rem; margin: 0 0 12px; }
+.order-items ul { list-style: none; margin: 0; padding: 0; }
+.order-items li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.order-items li > div { min-width: 0; overflow-wrap: anywhere; font-size: .875rem; }
+.order-items li p { color: var(--muted-foreground); font-size: .8rem; line-height: 1.6; margin: 6px 0 0; }
+.order-items button { flex-shrink: 0; }
+.order-add-calculation { margin-bottom: 24px; }
+.order-add-calculation .section-help, .profit-field-help { margin: 10px 0 0; font-size: .8rem; }
+@media (max-width: 520px) { .pending-order-banner { flex-direction: column; align-items: stretch; } }
 @media (max-width: 960px) { .profits-layout { grid-template-columns: 1fr; } .profit-editor { position: static; } }
 @media (max-width: 520px) { .profit-periods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .profit-summary > div { padding: 16px; } .profit-group-heading { flex-wrap: wrap; } .profit-group-amount { text-align: left; } }
 .sale-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0 0 26px; padding: 0; color: #71636c; font-size: .85rem; }
