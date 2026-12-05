@@ -41,7 +41,7 @@ test('MongoDB conserva los importes históricos y permite recuperar, editar y el
   const items = [
     { recipeName: 'Triple choco', packagingName: 'Bolsa', quantity: 5, expenses: 100.25, laborCost: 500 },
     { recipeName: 'Chips', packagingName: 'Bolsa', quantity: 8, expenses: 240.5, laborCost: 800 },
-    { recipeName: 'Pistacho', packagingName: 'Bolsa', quantity: 3, expenses: 120.75, laborCost: 300 },
+    { recipeName: 'Pistacho', packagingName: 'Bolsa', quantity: 3, expenses: 120.75, laborCost: 300, isGift: true },
   ];
   const multiResponse = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...input, items }) });
   assert.equal(multiResponse.status, 201);

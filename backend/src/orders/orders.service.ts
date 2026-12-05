@@ -7,13 +7,14 @@ import type { SaveSoldOrderDto } from './dto/save-sold-order.dto.js';
 
 function toOrder(document: SoldOrder & { _id: { toString(): string } }): OrderData {
   return { id: document._id.toString(), name: document.name, soldOn: document.soldOn, revenue: document.revenue, expenses: document.expenses, laborCost: document.laborCost ?? null,
-    ...(document.items ? { items: document.items.map(({ recipeName, packagingName, quantity, expenses, laborCost }) => ({ recipeName, packagingName, quantity, expenses, laborCost })) } : {}),
+    ...(document.items ? { items: document.items.map(({ recipeName, packagingName, quantity, expenses, laborCost, isGift }) => ({ recipeName, packagingName, quantity, expenses, laborCost, ...(isGift === undefined ? {} : { isGift }) })) } : {}),
   };
 }
 
 /** Los totales del pedido se obtienen de sus líneas, sin consultar precios actuales. */
 function withItemTotals(input: SaveSoldOrderDto): SaveSoldOrderDto {
   if (!input.items) return input;
+  if (input.items.every((item) => item.isGift) && input.revenue !== 0) throw new BadRequestException('Un pedido compuesto solo por regalos debe tener total cobrado cero.');
   const expenses = input.items.reduce((sum, item) => sum + item.expenses, 0);
   const laborCost = input.items.reduce((sum, item) => sum + item.laborCost, 0);
   if (!Number.isFinite(expenses) || !Number.isFinite(laborCost)) throw new BadRequestException('Los costos totales del pedido deben ser finitos.');

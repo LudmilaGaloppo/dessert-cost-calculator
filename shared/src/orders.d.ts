@@ -5,6 +5,8 @@ export interface SoldOrderItem {
   quantity: number;
   expenses: number;
   laborCost: number;
+  /** Sin cargo para el cliente; sus costos siguen incluidos en el pedido. Ausente equivale a false. */
+  isGift?: boolean;
 }
 
 /** Venta realizada. Los importes totales quedan congelados, sin referencias al catálogo. */

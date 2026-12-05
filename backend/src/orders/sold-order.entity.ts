@@ -14,6 +14,8 @@ export class SoldOrderItem implements ItemData {
   expenses!: number;
   @Prop({ type: Number, required: true, min: 0 })
   laborCost!: number;
+  @Prop({ type: Boolean, default: undefined })
+  isGift?: boolean;
 }
 const SoldOrderItemSchema = SchemaFactory.createForClass(SoldOrderItem);
 
