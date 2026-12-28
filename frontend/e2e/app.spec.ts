@@ -28,8 +28,15 @@ async function mockApi(page: Page) {
       return route.fulfill({ json: { supply } });
     }
     if (path === '/api/recipes' && !body) return route.fulfill({ json: { recipes } });
+    if (path.endsWith('/favorite') && request.method() === 'PATCH') {
+      const id = path.split('/')[3];
+      const recipe = { ...recipes.find((item) => item.id === id)!, isFavorite: body.isFavorite };
+      recipes = recipes.map((item) => item.id === id ? recipe : item);
+      return route.fulfill({ json: { recipe } });
+    }
     if (path.startsWith('/api/recipes') && body) {
-      const recipe = { ...body, id: path.split('/')[3] ?? 'new-recipe' } as Recipe;
+      const id = path.split('/')[3] ?? 'new-recipe';
+      const recipe = { ...recipes.find((item) => item.id === id), ...body, id } as Recipe;
       recipes = [...recipes.filter((item) => item.id !== recipe.id), recipe];
       return route.fulfill({ json: { recipe } });
     }

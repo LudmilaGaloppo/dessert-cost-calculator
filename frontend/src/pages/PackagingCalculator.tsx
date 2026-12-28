@@ -7,12 +7,13 @@ import { emptyPackagingForm, packagingInputFromForm, packagingToForm } from '../
 import { parseDecimal, validateDecimalField } from '../utils/ingredient-form';
 import { calculateProductionCost, calculateSaleCostInSharedPackaging, calculateSaleQuoteCost } from '../domain/costs';
 import { listSupplies } from '../services/supplies';
-import { listRecipes } from '../services/recipes';
+import { listRecipes, saveRecipeFavorite } from '../services/recipes';
 import { getCostSettings } from '../services/settings';
 import { deletePackaging, getStickerSettings, listPackaging, savePackaging, saveStickerSettings } from '../services/packaging';
 import SalePriceCalculator from '../components/SalePriceCalculator';
 import SearchableSelect from '../components/SearchableSelect';
 import CatalogPicker from '../components/CatalogPicker';
+import RecipePicker from '../components/RecipePicker';
 import { RecordDetails, EditorStatus } from '../components/RecordDetails';
 import { useNavigationGuard, useUnsavedChanges } from '../components/UnsavedChanges';
 import { Button } from '../components/ui/button';
@@ -60,7 +61,6 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
   const includesPackaging = quoteForm.watch('packagingId') === includedPackagingValue;
   const sharedBoxes = useMemo(() => (pendingOrder?.items ?? []).flatMap((item, index) => item.packagingCapacity !== undefined && item.packagingIncludedIn === undefined ? [{ index, item, free: packagingSpaceLeft(pendingOrder!.items, index) }] : []), [pendingOrder?.items]);
   // Mantiene el valor seleccionado estable al limpiar un error, sin borrar la nueva búsqueda.
-  const recipeOptions = useMemo(() => recipes.map((recipe) => ({ value: recipe.id, label: recipe.name, color: recipe.color })), [recipes]);
   const packagingOptions = useMemo(() => [
     ...(sharedBoxes.length ? [{ value: includedPackagingValue, label: 'Incluido en otro packaging del pedido' }] : []),
     ...packaging.map((item) => ({ value: item.id, label: item.name, searchText: item.kind })),
@@ -94,6 +94,12 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
 
   /** Limpia avisos del catálogo sin descartar una simulación basada en datos todavía vigentes. */
   function clearMessages() { setError(''); setMessage(''); }
+
+  /** Cambiar una favorita no altera la cotización ni marca una venta como pendiente. */
+  async function updateFavorite(id: string, isFavorite: boolean) {
+    const saved = await saveRecipeFavorite(id, isFavorite);
+    setRecipes((current) => current.map((recipe) => recipe.id === id ? { ...recipe, isFavorite: Boolean(saved.isFavorite) } : recipe));
+  }
 
   /** Prepara el formulario para crear otro envase. */
   function newPackaging() { packagingForm.reset(emptyPackagingForm()); setSelectedPackagingId(''); setIsEditingPackaging(true); clearMessages(); }
@@ -222,7 +228,7 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
           <form className="form-card" onSubmit={quoteForm.handleSubmit(calculateQuote)} onChange={clearFeedback} noValidate aria-label="Calcular una venta"><fieldset className="form-controls" disabled={busy || loading}>
             <div className="card-heading"><h2>Armá tu venta</h2></div><p className="section-help">Los importes corresponden a toda la cantidad que elijas, con sus envases y stickers.</p>
             <input type="hidden" {...quoteForm.register('recipeId', { required: 'Elegí una receta.' })} />
-            <label className="field" htmlFor="quote-recipe">1. Receta<SearchableSelect id="quote-recipe" value={quoteForm.watch('recipeId')} onChange={(value) => { quoteForm.setValue('recipeId', value, { shouldValidate: true, shouldDirty: true }); clearFeedback(); }} placeholder="Buscá una receta guardada" invalid={Boolean(quoteForm.formState.errors.recipeId)} describedBy="quote-recipe-error" options={recipeOptions} /><FieldError id="quote-recipe-error" message={quoteForm.formState.errors.recipeId?.message} /></label>
+            <RecipePicker recipes={recipes} value={quoteForm.watch('recipeId')} onChange={(value) => { quoteForm.setValue('recipeId', value, { shouldValidate: true, shouldDirty: true }); clearFeedback(); }} onFavoriteChange={updateFavorite} disabled={busy} loading={loading} error={quoteForm.formState.errors.recipeId?.message} />
             <input type="hidden" {...quoteForm.register('packagingId', { required: 'Elegí una presentación.' })} />
             <label className="field price-field" htmlFor="quote-packaging">2. Presentación<SearchableSelect id="quote-packaging" value={quoteForm.watch('packagingId')} onChange={(value) => {
               quoteForm.setValue('packagingId', value, { shouldValidate: true, shouldDirty: true });
