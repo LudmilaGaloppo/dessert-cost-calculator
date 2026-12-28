@@ -247,15 +247,24 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .sale-price-card { margin-top: 26px; }
 .sale-recipe-picker { border: 0; padding: 0; margin: 0; }
 .sale-recipe-picker > .section-help { margin: 8px 0 16px; }
-.recipe-picker-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; margin-bottom: 14px; background: #f7f3f5; border-radius: 12px; }
-.recipe-picker-filters button { flex: 1; }
-.recipe-picker-filters button[aria-pressed="true"] { background: white; color: var(--foreground); box-shadow: 0 1px 4px #342b3014; }
-.recipe-picker-filters button > span { font-size: .75rem; background: #f0e9ed; border-radius: 6px; padding: 1px 6px; }
+.recipe-picker-search-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.recipe-picker-search-heading > span { font-size: .75rem; color: var(--muted-foreground); }
+.recipe-quick-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 20px 0 12px; }
+.recipe-quick-heading h3 { font-size: .85rem; margin: 0; }
+.recipe-quick-heading > span { font-size: .75rem; color: var(--muted-foreground); }
+.sale-recipe-picker > .recipe-quick-help { margin: 12px 0 0; font-size: .8rem; }
+.searchable-option-favorite { color: #946200; fill: #f6cd5b; margin-left: auto; }
+.recipe-selected-summary { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px; margin-top: 12px; border: 1px solid var(--recipe-outline); border-left: 5px solid var(--recipe-color); border-radius: 12px; background: var(--recipe-tint); box-shadow: none; }
+.recipe-selected-summary > div { flex: 1; min-width: 0; }
+.recipe-selected-summary strong { display: block; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; margin: 5px 0; }
+.recipe-selected-status { display: flex; align-items: center; gap: 6px; font-size: .7rem; color: var(--muted-foreground); }
+.recipe-selected-status svg { width: 14px; height: 14px; }
+.recipe-selected-summary .recipe-favorite-button { width: 44px; min-height: 44px; padding: 0; }
 .recipe-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recipe-tile { position: relative; display: block; min-width: 0; padding: 0; border: 1px solid var(--recipe-outline); border-left: 5px solid var(--recipe-color); border-radius: 12px; background: var(--recipe-tint); box-shadow: none; overflow: visible; }
 .recipe-tile[data-selected] { outline: 2px solid var(--foreground); outline-offset: 1px; }
 .recipe-tile:only-child { grid-column: 1 / -1; }
-.recipe-tile .recipe-card-choice { display: flex; flex-direction: column; align-items: stretch; justify-content: start; gap: 0; width: 100%; height: 100%; min-height: 145px; padding: 16px; color: var(--foreground); text-align: left; white-space: normal; border-radius: 9px; }
+.recipe-tile .recipe-card-choice { display: flex; flex-direction: column; align-items: stretch; justify-content: start; gap: 0; width: 100%; height: 100%; min-height: 115px; padding: 14px; color: var(--foreground); text-align: left; white-space: normal; border-radius: 9px; }
 .recipe-card-choice:hover { background: #ffffff60; }
 .recipe-tile-mark { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 26px; padding-right: 30px; }
 .recipe-tile-mark > span:last-child:not(.recipe-color-dot) { display: inline-flex; align-items: center; gap: 3px; font-size: .7rem; line-height: 1.4; }
@@ -266,9 +275,7 @@ legend { padding-right: 12px; font-weight: 650; font-size: 1rem; }
 .recipe-favorite-button[aria-pressed="true"] { color: #946200; }
 .recipe-favorite-button[aria-pressed="true"] svg { fill: #f6cd5b; }
 .recipe-favorite-button:hover { background: #ffffffb0; }
-.recipe-picker-search { margin-top: 18px; }
-.recipe-picker-expand { margin-top: 8px; }
-.recipe-picker-empty { padding: 18px; margin: 0; background: #faf7f8; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted-foreground); font-size: .875rem; line-height: 1.65; }
+.recipe-picker-empty { padding: 12px; margin: 14px 0 0; background: #faf7f8; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted-foreground); font-size: .8rem; line-height: 1.65; }
 .recipe-favorite-error { margin: 14px 0 0; }
 @media (max-width: 520px) { .recipe-tiles { gap: 10px; } .recipe-tile .recipe-card-choice { padding: 12px; } }
 .pricing-options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }

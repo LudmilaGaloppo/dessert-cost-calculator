@@ -1,9 +1,10 @@
 import { useId } from 'react';
+import { Star } from 'lucide-react';
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from './ui/combobox';
 import { InputGroupAddon } from './ui/input-group';
 import { recipeColorLabel, recipeColorStyle } from './RecipeColor';
 
-export interface SearchableOption { value: string; label: string; searchText?: string; color?: string | null }
+export interface SearchableOption { value: string; label: string; searchText?: string; color?: string | null; isFavorite?: boolean }
 interface SearchableSelectProps {
   value: string; options: readonly SearchableOption[]; onChange(value: string): void;
   placeholder: string; emptyOption?: string; disabled?: boolean;
@@ -34,6 +35,7 @@ export default function SearchableSelect({ value, options, onChange, placeholder
     <ComboboxContent><ComboboxEmpty>No encontramos coincidencias.</ComboboxEmpty>
       <ComboboxList>{(item: SearchableOption) => <ComboboxItem key={item.value} value={item} className={hasColors ? 'recipe-option' : undefined} style={hasColors ? recipeColorStyle(item.color) : undefined}>
         {hasColors && <span className="recipe-color-dot" title={recipeColorLabel(item.color)} aria-hidden="true" />}<span className="searchable-option-label">{item.label}</span>
+        {item.isFavorite && <Star className="searchable-option-favorite" aria-hidden="true"><title>Favorita</title></Star>}
       </ComboboxItem>}</ComboboxList>
     </ComboboxContent>
   </Combobox></div>;
