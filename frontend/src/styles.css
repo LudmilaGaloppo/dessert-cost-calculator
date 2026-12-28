@@ -88,6 +88,34 @@ input[data-slot="input"], select[data-slot="native-select"], [data-slot="input-g
 [data-slot="button"] { min-height: 44px; gap: 8px; padding-left: 16px; padding-right: 16px; font-weight: 600; }
 [data-slot="combobox-item"] { min-height: 44px; padding: 10px 36px 10px 12px; font-size: .95rem; }
 [data-slot="combobox-content"] { min-width: var(--anchor-width); }
+.searchable-select { min-width: 0; width: 100%; }
+.searchable-select [data-slot="input-group-button"] { width: 40px; min-height: 40px; padding: 0; flex-shrink: 0; }
+.searchable-select[data-colored] [data-slot="input-group"] { border-left: 5px solid var(--recipe-color); background: var(--recipe-tint); }
+.searchable-select [data-align="inline-start"] { padding-left: 12px; }
+.searchable-option-label { min-width: 0; overflow-wrap: anywhere; white-space: normal; line-height: 1.5; }
+[data-slot="combobox-item"].recipe-option { min-height: 52px; margin: 4px 0; border-left: 5px solid var(--recipe-color); background: var(--recipe-tint); color: var(--foreground); font-size: 1rem; font-weight: 600; gap: 12px; }
+[data-slot="combobox-item"].recipe-option[data-highlighted] { outline: 2px solid var(--foreground); outline-offset: -2px; }
+[data-slot="combobox-item"].recipe-option[data-selected] { box-shadow: inset 0 0 0 1px var(--recipe-outline); }
+.recipe-color-dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--recipe-color); border: 1px solid #00000020; flex-shrink: 0; }
+.recipe-color-badge { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; border: 1px solid var(--recipe-outline); border-radius: 8px; padding: 7px 10px; background: var(--recipe-tint); color: var(--foreground); font-size: .875rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.recipe-color-picker .section-help { margin: 0 0 14px; }
+.recipe-color-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.recipe-color-options label { position: relative; display: flex; min-width: 0; cursor: pointer; }
+.recipe-color-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.recipe-color-options .recipe-color-badge { width: 100%; min-height: 44px; }
+.recipe-color-options label:has(input:checked) .recipe-color-badge { outline: 2px solid var(--foreground); outline-offset: 1px; }
+.recipe-color-options label:has(input:focus-visible) .recipe-color-badge { outline: 3px solid var(--primary); outline-offset: 3px; }
+.recipe-color-options label:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+.recipe-color-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; margin-top: 18px; border: 1px dashed var(--border); border-radius: 10px; }
+.recipe-color-preview > span:first-child { font-size: .8rem; color: var(--muted-foreground); }
+.page-nav button { --section-color: #9a632c; --section-tint: #f8efe3; }
+.page-nav button:nth-child(2) { --section-color: #8653b4; --section-tint: #f3ecfa; }
+.page-nav button:nth-child(3) { --section-color: #23868b; --section-tint: #eaf5f5; }
+.page-nav button:nth-child(4) { --section-color: #4777bd; --section-tint: #edf2fa; }
+.page-nav button:nth-child(5) { --section-color: #398154; --section-tint: #edf5ef; }
+.page-nav button::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--section-color); flex-shrink: 0; }
+.page-nav button[aria-current="page"] { background: var(--section-tint); color: var(--foreground); box-shadow: inset 0 -2px var(--section-color); }
+@media (max-width: 520px) { .recipe-color-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 [data-slot="tabs-list"] { height: auto; min-height: 48px; margin-bottom: 26px; padding: 4px; background: var(--secondary); }
 [data-slot="tabs-trigger"] { min-height: 44px; padding: 10px 16px; font-size: .925rem; }
 [data-slot="tabs-content"][hidden] { display: none; }

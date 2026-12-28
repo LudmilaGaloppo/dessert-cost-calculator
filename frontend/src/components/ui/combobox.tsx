@@ -21,13 +21,14 @@ function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
 }
 
 /** Abre el listado de opciones del buscador. */
-function ComboboxTrigger({
+const ComboboxTrigger = React.forwardRef<HTMLButtonElement, ComboboxPrimitive.Trigger.Props>(function ComboboxTrigger({
   className,
   children,
   ...props
-}: ComboboxPrimitive.Trigger.Props) {
+}, ref) {
   return (
     <ComboboxPrimitive.Trigger
+      ref={ref}
       data-slot="combobox-trigger"
       className={cn("[&_svg:not([class*='size-'])]:size-4", className)}
       {...props}
@@ -36,7 +37,7 @@ function ComboboxTrigger({
       <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
     </ComboboxPrimitive.Trigger>
   )
-}
+})
 
 /** Permite limpiar la selección del buscador. */
 function ComboboxClear({ className, ...props }: ComboboxPrimitive.Clear.Props) {
@@ -76,6 +77,7 @@ function ComboboxInput({
             size="icon-xs"
             variant="ghost"
             render={<ComboboxTrigger />}
+            aria-label="Mostrar opciones"
             data-slot="input-group-button"
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
             disabled={disabled}

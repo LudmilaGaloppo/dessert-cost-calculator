@@ -9,7 +9,7 @@ async function mockApi(page: Page) {
   ];
   let recipes: Recipe[] = [
     { id: 'cookies', name: 'Cookies con chocolate', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 375, unit: 'g' }] },
-    { id: 'paste', name: 'Pasta de pistacho', yieldQuantity: 400, yieldUnit: 'g', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 100, unit: 'g' }] },
+    { id: 'paste', name: 'Pasta de pistacho', color: '#8653b4', yieldQuantity: 400, yieldUnit: 'g', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 100, unit: 'g' }] },
   ];
   let packaging: Packaging[] = [
     { id: 'bag', name: 'Bolsa individual', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1700, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 1 },
@@ -164,17 +164,66 @@ test('recetas conserva el cálculo, cancela cambios y protege tarifa y energía'
   await page.screenshot({ path: testInfo.outputPath('recetas-final.png'), fullPage: true });
 });
 
-test('guarda una receta nueva con insumos elegidos en el combobox', async ({ page }) => {
+test('guarda una receta nueva con color y la reconoce al abrir el selector de venta', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Recetas', exact: true }).click();
   const form = page.getByRole('form', { name: 'Editar receta', exact: true });
   await form.getByRole('textbox', { name: 'Nombre de la receta', exact: true }).fill('Cookies nuevas');
   await form.getByRole('textbox', { name: 'Cantidad producida', exact: true }).fill('12');
   await selectOption(page, 'ingredient-supply-0', 'Harina');
   await form.getByRole('textbox', { name: 'Cantidad utilizada', exact: true }).fill('375');
+  await form.getByRole('radio', { name: 'Verde', exact: true }).check();
+  await expect(form.locator('.recipe-color-preview .recipe-color-badge')).toContainText('Cookies nuevas');
+  await expect(form.locator('.recipe-color-preview .recipe-color-dot')).toHaveCSS('background-color', 'rgb(57, 129, 84)');
+  await expectNoOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('paleta-receta.png'), fullPage: true });
+  const write = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/recipes');
   await form.getByRole('button', { name: 'Guardar receta', exact: true }).click();
+  expect((await write).postDataJSON().color).toBe('#398154');
   await expect(form.locator('.record-details')).toContainText('Cookies nuevas');
   await expect(form.locator('.record-details').getByText('Pendiente', { exact: true })).toHaveCount(3);
   await expect(form.locator('.ingredient-list')).toContainText('Harina 0000');
+  await expect(form.locator('.record-details')).toContainText('Verde');
+  await page.reload();
+  await page.getByRole('button', { name: 'Packaging', exact: true }).click();
+  const picker = page.locator('.searchable-select').filter({ has: page.locator('#quote-recipe') });
+  await picker.getByRole('button', { name: 'Mostrar opciones' }).click();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await expect(page.getByRole('option', { name: 'Pasta de pistacho', exact: true }).locator('.recipe-color-dot')).toHaveCSS('background-color', 'rgb(134, 83, 180)');
+  const option = page.getByRole('option', { name: 'Cookies nuevas', exact: true });
+  await expect(option.locator('.recipe-color-dot')).toHaveCSS('background-color', 'rgb(57, 129, 84)');
+  await expectNoOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('selector-venta-colores.png'), fullPage: true });
+  await option.click();
+  await expect(page.locator('#quote-recipe')).toHaveValue('Cookies nuevas');
+  await expect(picker.locator('.recipe-color-dot')).toHaveCSS('background-color', 'rgb(57, 129, 84)');
+  await picker.getByRole('button', { name: 'Mostrar opciones' }).click();
+  await expect(page.getByRole('option')).toHaveCount(3);
+  await page.locator('#quote-recipe').fill('verde');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.locator('#quote-recipe').press('ArrowDown');
+  await page.locator('#quote-recipe').press('Enter');
+  await expect(page.locator('#quote-recipe')).toHaveValue('Cookies nuevas');
+});
+
+test('asigna color a una receta anterior, protege cambios y permite quitarlo', async ({ page }) => {
+  await page.getByRole('button', { name: 'Recetas', exact: true }).click();
+  await selectOption(page, 'saved-recipe', 'Cookies');
+  const form = page.getByRole('form', { name: 'Editar receta', exact: true });
+  await expect(form.locator('.record-details')).toContainText('Sin color');
+  await form.getByRole('button', { name: 'Editar', exact: true }).click();
+  await form.getByRole('radio', { name: 'Violeta', exact: true }).check();
+  await form.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await page.getByRole('button', { name: 'Descartar cambios' }).click();
+  await expect(form.locator('.record-details')).toContainText('Sin color');
+  await form.getByRole('button', { name: 'Editar', exact: true }).click();
+  await form.getByRole('radio', { name: 'Violeta', exact: true }).check();
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(form.locator('.record-details')).toContainText('Violeta');
+  await form.getByRole('button', { name: 'Editar', exact: true }).click();
+  await expect(form.getByRole('radio', { name: 'Violeta', exact: true })).toBeChecked();
+  await form.getByRole('radio', { name: 'Sin color', exact: true }).check();
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  await expect(form.locator('.record-details')).toContainText('Sin color');
 });
 
 test('agrega una preparación, conserva cantidades y lleva su trabajo a la simulación de venta', async ({ page }, testInfo) => {

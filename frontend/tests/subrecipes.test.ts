@@ -62,7 +62,7 @@ test('rechaza ciclos, referencias inexistentes, cantidades inválidas y unidades
 test('el formulario permite recetas solo con preparaciones y conserva su edición', () => {
   const form = recipeToForm(cookies);
   const { id, ...expected } = cookies;
-  assert.deepEqual(recipeInputFromForm(form, [pistachio], [paste], id), expected);
+  assert.deepEqual(recipeInputFromForm(form, [pistachio], [paste], id), { ...expected, color: null });
   form.subrecipes![0].quantity = '200';
   assert.equal(cookies.subrecipes![0].quantity, 0.1);
   assert.throws(() => recipeInputFromForm({ ...form, subrecipes: [] }, [pistachio], [paste]), /entre 1 y 100/);

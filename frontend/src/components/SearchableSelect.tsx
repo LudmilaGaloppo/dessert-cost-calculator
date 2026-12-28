@@ -1,7 +1,9 @@
 import { useId } from 'react';
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from './ui/combobox';
+import { InputGroupAddon } from './ui/input-group';
+import { recipeColorLabel, recipeColorStyle } from './RecipeColor';
 
-export interface SearchableOption { value: string; label: string; searchText?: string }
+export interface SearchableOption { value: string; label: string; searchText?: string; color?: string | null }
 interface SearchableSelectProps {
   value: string; options: readonly SearchableOption[]; onChange(value: string): void;
   placeholder: string; emptyOption?: string; disabled?: boolean;
@@ -17,14 +19,22 @@ function normalizeSearch(value: string): string {
 export default function SearchableSelect({ value, options, onChange, placeholder, emptyOption, disabled = false, invalid = false, describedBy, id }: SearchableSelectProps) {
   const generatedId = useId();
   const items = emptyOption ? [{ value: '', label: emptyOption }, ...options] : [...options];
-  return <Combobox<SearchableOption> items={items} value={items.find((item) => item.value === value) ?? null}
+  const selected = items.find((item) => item.value === value) ?? null;
+  const hasColors = options.some((item) => Boolean(item.color));
+  return <div className="searchable-select" style={recipeColorStyle(selected?.color)} data-colored={Boolean(selected?.color) || undefined}>
+    <Combobox<SearchableOption> items={items} value={selected}
+    itemToStringLabel={(item) => item.label}
     onValueChange={(item) => { if (item) onChange(item.value); }}
     isItemEqualToValue={(item, selected) => item.value === selected.value}
-    filter={(item, query) => normalizeSearch(item.label + ' ' + (item.searchText ?? '')).includes(normalizeSearch(query.trim()))}
+    filter={(item, query) => normalizeSearch(item.label + ' ' + (item.searchText ?? '') + ' ' + (item.color ? recipeColorLabel(item.color) : '')).includes(normalizeSearch(query.trim()))}
     disabled={disabled}>
-    <ComboboxInput id={id ?? generatedId} placeholder={placeholder} aria-invalid={invalid} aria-describedby={describedBy} showTrigger={false} />
+    <ComboboxInput id={id ?? generatedId} placeholder={placeholder} aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled}>
+      {selected?.color && <InputGroupAddon align="inline-start"><span className="recipe-color-dot" title={recipeColorLabel(selected.color)} aria-hidden="true" /></InputGroupAddon>}
+    </ComboboxInput>
     <ComboboxContent><ComboboxEmpty>No encontramos coincidencias.</ComboboxEmpty>
-      <ComboboxList>{(item: SearchableOption) => <ComboboxItem key={item.value} value={item}>{item.label}</ComboboxItem>}</ComboboxList>
+      <ComboboxList>{(item: SearchableOption) => <ComboboxItem key={item.value} value={item} className={hasColors ? 'recipe-option' : undefined} style={hasColors ? recipeColorStyle(item.color) : undefined}>
+        {hasColors && <span className="recipe-color-dot" title={recipeColorLabel(item.color)} aria-hidden="true" />}<span className="searchable-option-label">{item.label}</span>
+      </ComboboxItem>}</ComboboxList>
     </ComboboxContent>
-  </Combobox>;
+  </Combobox></div>;
 }

@@ -1,5 +1,6 @@
 export interface RecipeFormValues {
   name: string;
+  color?: string;
   yieldQuantity: string;
   yieldUnit: string;
   workingHours: string;

@@ -5,13 +5,13 @@ import { calculateRecipeIngredients, validateRecipeSubrecipes } from '../domain/
 
 /** Crea campos vacíos independientes para una nueva receta. */
 export function emptyRecipeForm(): RecipeFormValues {
-  return { name: '', yieldQuantity: '', yieldUnit: 'unit', workingHours: '', gasOvenMinutes: '', electricMixerMinutes: '', ingredients: [{ supplyId: '', quantity: '', unit: 'g' }], subrecipes: [] };
+  return { name: '', color: '', yieldQuantity: '', yieldUnit: 'unit', workingHours: '', gasOvenMinutes: '', electricMixerMinutes: '', ingredients: [{ supplyId: '', quantity: '', unit: 'g' }], subrecipes: [] };
 }
 
 /** Convierte los números persistidos en textos editables por React Hook Form. */
 export function recipeToForm(recipe: RecipeInput): RecipeFormValues {
   return {
-    name: recipe.name, yieldQuantity: String(recipe.yieldQuantity), yieldUnit: recipe.yieldUnit,
+    name: recipe.name, color: recipe.color ?? '', yieldQuantity: String(recipe.yieldQuantity), yieldUnit: recipe.yieldUnit,
     workingHours: recipe.workingHours === null ? '' : String(recipe.workingHours),
     gasOvenMinutes: recipe.gasOvenMinutes === null ? '' : String(recipe.gasOvenMinutes),
     electricMixerMinutes: recipe.electricMixerMinutes === null ? '' : String(recipe.electricMixerMinutes),
@@ -24,6 +24,7 @@ export function recipeToForm(recipe: RecipeInput): RecipeFormValues {
 export function recipeInputFromForm(values: RecipeFormValues, supplies: readonly Supply[], recipes: readonly Recipe[] = [], editingId?: string): RecipeInput {
   const name = values.name.trim();
   if (!name || name.length > 120) throw new Error('El nombre debe tener entre 1 y 120 caracteres.');
+  if (values.color && !/^#[0-9a-f]{6}$/i.test(values.color)) throw new Error('Elegí un color válido para la receta.');
   const yieldQuantity = parseDecimal(values.yieldQuantity, 'el rendimiento');
   if (yieldQuantity <= 0) throw new Error('El rendimiento debe ser mayor que cero.');
   const componentCount = values.ingredients.length + (values.subrecipes?.length ?? 0);
@@ -47,7 +48,7 @@ export function recipeInputFromForm(values: RecipeFormValues, supplies: readonly
     if (quantity <= 0) throw new Error('La cantidad de preparación debe ser mayor que cero.');
     return { recipeId: item.recipeId, quantity, unit: parseUnit(item.unit) };
   });
-  const input: RecipeInput = { name, yieldQuantity, yieldUnit: parseUnit(values.yieldUnit), workingHours, gasOvenMinutes, electricMixerMinutes, ingredients: values.ingredients.map(toIngredient), ...(subrecipes.length ? { subrecipes } : {}) };
+  const input: RecipeInput = { name, ...(values.color !== undefined ? { color: values.color || null } : {}), yieldQuantity, yieldUnit: parseUnit(values.yieldUnit), workingHours, gasOvenMinutes, electricMixerMinutes, ingredients: values.ingredients.map(toIngredient), ...(subrecipes.length ? { subrecipes } : {}) };
   calculateRecipeIngredients(input, supplies);
   validateRecipeSubrecipes({ ...input, id: editingId }, recipes);
   return input;

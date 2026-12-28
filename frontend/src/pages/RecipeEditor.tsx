@@ -11,6 +11,7 @@ import { getCostSettings, saveEnergySettings, saveHourlyRate } from '../services
 import { parseDecimal } from '../utils/ingredient-form';
 import SearchableSelect from '../components/SearchableSelect';
 import CatalogPicker from '../components/CatalogPicker';
+import { recipeColors, recipeColorLabel, RecipeColorBadge } from '../components/RecipeColor';
 import { RecordDetails, EditorStatus } from '../components/RecordDetails';
 import { useNavigationGuard, useUnsavedChanges } from '../components/UnsavedChanges';
 import { Button } from '../components/ui/button';
@@ -198,7 +199,7 @@ export default function RecipeEditor() {
   return <main id="main" tabIndex={-1}>
     <div className="page-heading"><p className="eyebrow">TUS RECETAS</p><h1>El costo de cada tanda.</h1><p>Combiná tus insumos y dale valor a cada ingrediente y a tu tiempo.</p></div>
     <CatalogPicker title="Recetas" label="Buscar una receta" createLabel="Nueva receta" id="saved-recipe" value={selectedId}
-      options={recipes.map((recipe) => ({ value: recipe.id, label: recipe.name }))} loading={loading} disabled={busy}
+      options={recipes.map((recipe) => ({ value: recipe.id, label: recipe.name, color: recipe.color }))} loading={loading} disabled={busy}
       onSelect={(id) => confirmRecipeDiscard(() => loadRecipe(id))} onCreate={() => confirmRecipeDiscard(newRecipe)} onRefresh={() => requestDiscard(() => void refreshData())} />
     {!loading && !supplies.length && <p className="pending-cost">Primero guardá tus compras en Insumos para poder armar una receta.</p>}
     {error && <p className="error-message" role="alert">{error}</p>}{message && <p className="save-message" role="status">{message}</p>}
@@ -210,6 +211,7 @@ export default function RecipeEditor() {
           {isReadingRecipe && selectedRecipe ? <>
             <RecordDetails items={[
               { label: 'Nombre de la receta', value: selectedRecipe.name },
+              { label: 'Color de la receta', value: <RecipeColorBadge color={selectedRecipe.color} name={recipeColorLabel(selectedRecipe.color)} /> },
               { label: 'Rendimiento de la tanda', value: decimal.format(selectedRecipe.yieldQuantity) + ' ' + (selectedRecipe.yieldUnit === 'unit' ? 'unidades' : selectedRecipe.yieldUnit) },
               { label: 'Horas de trabajo', value: selectedRecipe.workingHours === null ? null : decimal.format(selectedRecipe.workingHours) + ' h' },
               { label: 'Horno a gas', value: selectedRecipe.gasOvenMinutes === null ? null : decimal.format(selectedRecipe.gasOvenMinutes) + ' min' },
@@ -219,6 +221,14 @@ export default function RecipeEditor() {
             {Boolean(selectedRecipe.subrecipes?.length) && <section className="nested-card"><h3>Preparaciones de otras recetas</h3><dl className="ingredient-list">{selectedRecipe.subrecipes?.map((item, index) => <div key={index}><dt>{recipes.find((recipe) => recipe.id === item.recipeId)?.name ?? 'Receta no disponible'}</dt><dd>{decimal.format(item.quantity)} {item.unit === 'unit' ? 'unidades' : item.unit}</dd></div>)}</dl></section>}
           </> : <>
             <label className="field">Nombre de la receta<Input {...register('name', { required: 'Ingresá un nombre.', maxLength: { value: 120, message: 'Usá hasta 120 caracteres.' } })} placeholder="Cookies con chocolate" aria-invalid={Boolean(errors.name)} aria-describedby="recipe-name-error" /><FieldError id="recipe-name-error" message={errors.name?.message} /></label>
+            <fieldset className="recipe-color-picker" aria-describedby="recipe-color-help"><legend>Color de la receta</legend>
+              <p id="recipe-color-help" className="section-help">Elegí un color para reconocer esta receta de un vistazo al armar una venta.</p>
+              <div className="recipe-color-options">{[{ value: '', label: 'Sin color' }, ...recipeColors].map((color) => <label key={color.value}>
+                <input type="radio" value={color.value} {...register('color')} />
+                <RecipeColorBadge color={color.value} name={color.label} />
+              </label>)}</div>
+              <div className="recipe-color-preview"><span>Así se verá en la lista</span><RecipeColorBadge color={watch('color')} name={watch('name') || 'Tu receta'} /></div>
+            </fieldset>
             <fieldset><legend>Rendimiento de la tanda</legend><div className="field-row">
               <label className="field">Cantidad producida<Input {...register('yieldQuantity', { validate: (value) => validateDecimalField(value, 'el rendimiento', true) })} inputMode="decimal" placeholder="12" aria-invalid={Boolean(errors.yieldQuantity)} aria-describedby="yield-error" /><FieldError id="yield-error" message={errors.yieldQuantity?.message} /></label>
               <label className="field">Unidad de rendimiento<NativeSelect {...register('yieldUnit')}><UnitOptions /></NativeSelect></label>
@@ -246,7 +256,7 @@ export default function RecipeEditor() {
                   const recipe = recipes.find((item) => item.id === value);
                   if (recipe) setValue(`subrecipes.${index}.unit`, recipe.yieldUnit, { shouldDirty: true });
                   clearResult();
-                }} placeholder="Buscá una receta guardada" options={recipes.filter((recipe) => recipe.id !== selectedId).map((recipe) => ({ value: recipe.id, label: recipe.name }))} /></label>
+                }} placeholder="Buscá una receta guardada" options={recipes.filter((recipe) => recipe.id !== selectedId).map((recipe) => ({ value: recipe.id, label: recipe.name, color: recipe.color }))} /></label>
                 <div className="field-row price-field"><label className="field">Cantidad de preparación<Input {...register(`subrecipes.${index}.quantity`, { validate: (value) => validateDecimalField(value ?? '', 'la cantidad de preparación', true) })} inputMode="decimal" aria-invalid={Boolean(errors.subrecipes?.[index]?.quantity)} aria-describedby={`subrecipe-quantity-error-${index}`} /><FieldError id={`subrecipe-quantity-error-${index}`} message={errors.subrecipes?.[index]?.quantity?.message} /></label>
                   <label className="field">Unidad de preparación<NativeSelect {...register(`subrecipes.${index}.unit`)}><UnitOptions /></NativeSelect></label></div>
                 <Button type="button" variant="ghost" className="remove-ingredient" onClick={() => { removeSubrecipe(index); clearResult(); }} disabled={fields.length + subrecipeFields.length === 1}>Quitar preparación {index + 1}</Button>

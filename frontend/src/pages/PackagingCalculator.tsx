@@ -60,7 +60,7 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
   const includesPackaging = quoteForm.watch('packagingId') === includedPackagingValue;
   const sharedBoxes = useMemo(() => (pendingOrder?.items ?? []).flatMap((item, index) => item.packagingCapacity !== undefined && item.packagingIncludedIn === undefined ? [{ index, item, free: packagingSpaceLeft(pendingOrder!.items, index) }] : []), [pendingOrder?.items]);
   // Mantiene el valor seleccionado estable al limpiar un error, sin borrar la nueva búsqueda.
-  const recipeOptions = useMemo(() => recipes.map((recipe) => ({ value: recipe.id, label: recipe.name })), [recipes]);
+  const recipeOptions = useMemo(() => recipes.map((recipe) => ({ value: recipe.id, label: recipe.name, color: recipe.color })), [recipes]);
   const packagingOptions = useMemo(() => [
     ...(sharedBoxes.length ? [{ value: includedPackagingValue, label: 'Incluido en otro packaging del pedido' }] : []),
     ...packaging.map((item) => ({ value: item.id, label: item.name, searchText: item.kind })),
