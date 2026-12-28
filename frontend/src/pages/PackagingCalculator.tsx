@@ -5,7 +5,7 @@ import { appendOrderDraft, orderDraftFromQuote, packagingSpaceLeft, type SoldOrd
 import type { PackagingFormValues, QuoteFormValues } from '../types/packaging-form';
 import { emptyPackagingForm, packagingInputFromForm, packagingToForm } from '../utils/packaging-form';
 import { parseDecimal, validateDecimalField } from '../utils/ingredient-form';
-import { calculateProductionCost, calculateSaleCostInSharedPackaging, calculateSaleQuoteCost } from '../domain/costs';
+import { calculateProductionCost, calculateSaleCostInSharedPackaging, calculateSaleCostWithoutPackaging, calculateSaleQuoteCost } from '../domain/costs';
 import { listSupplies } from '../services/supplies';
 import { listRecipes, saveRecipeFavorite } from '../services/recipes';
 import { getCostSettings } from '../services/settings';
@@ -24,6 +24,8 @@ import { Pencil, Package, Calculator } from 'lucide-react';
 
 const pesos = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 const includedPackagingValue = '__included_in_order__';
+const noPackagingValue = '__no_packaging__';
+const noPackagingLabel = 'Sin packaging / recipiente prestado';
 
 interface StickerFormValues { name: string; purchaseQuantity: string; purchasePrice: string }
 interface QuoteView { cost: SaleQuoteCost; recipeName: string; packagingName: string; packagingCapacity?: number; packagingIncludedIn?: number }
@@ -59,9 +61,11 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
   useUnsavedChanges(quoteForm.formState.isDirty || result !== null || Boolean(pendingOrder), 'Simulación de venta y pedido en preparación', busy);
   const { requestDiscard } = useNavigationGuard();
   const includesPackaging = quoteForm.watch('packagingId') === includedPackagingValue;
+  const withoutPackaging = quoteForm.watch('packagingId') === noPackagingValue;
   const sharedBoxes = useMemo(() => (pendingOrder?.items ?? []).flatMap((item, index) => item.packagingCapacity !== undefined && item.packagingIncludedIn === undefined ? [{ index, item, free: packagingSpaceLeft(pendingOrder!.items, index) }] : []), [pendingOrder?.items]);
   // Mantiene el valor seleccionado estable al limpiar un error, sin borrar la nueva búsqueda.
   const packagingOptions = useMemo(() => [
+    { value: noPackagingValue, label: noPackagingLabel, searchText: 'tupper tuper recipiente del cliente sin envase' },
     ...(sharedBoxes.length ? [{ value: includedPackagingValue, label: 'Incluido en otro packaging del pedido' }] : []),
     ...packaging.map((item) => ({ value: item.id, label: item.name, searchText: item.kind })),
   ], [packaging, sharedBoxes]);
@@ -185,7 +189,10 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
       const requestedUnits = parseDecimal(values.requestedUnits, 'la cantidad de cookies');
       const production = calculateProductionCost(recipe, currentSupplies, currentSettings, currentRecipes);
       let quote: QuoteView;
-      if (values.packagingId === includedPackagingValue) {
+      if (values.packagingId === noPackagingValue) {
+        const cost = calculateSaleCostWithoutPackaging(recipe, production, requestedUnits);
+        quote = { cost, recipeName: recipe.name, packagingName: noPackagingLabel };
+      } else if (values.packagingId === includedPackagingValue) {
         if (!pendingOrder || values.includedIn === '') throw new Error('Elegí el packaging del pedido que va a contener estas cookies.');
         const index = Number(values.includedIn);
         if (!Number.isInteger(index) || index < 0) throw new Error('Elegí un packaging válido del pedido.');
@@ -226,7 +233,7 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
         <ol className="sale-steps" aria-label="Pasos para calcular una venta"><li><span>1</span>Receta</li><li><span>2</span>Presentación</li><li><span>3</span>Cantidad</li><li><span>4</span>Precio y ganancia</li></ol>
         <div className="calculator-layout sale-layout">
           <form className="form-card" onSubmit={quoteForm.handleSubmit(calculateQuote)} onChange={clearFeedback} noValidate aria-label="Calcular una venta"><fieldset className="form-controls" disabled={busy || loading}>
-            <div className="card-heading"><h2>Armá tu venta</h2></div><p className="section-help">Los importes corresponden a toda la cantidad que elijas, con sus envases y stickers.</p>
+            <div className="card-heading"><h2>Armá tu venta</h2></div><p className="section-help">Los importes corresponden a toda la cantidad que elijas y a la presentación seleccionada.</p>
             <input type="hidden" {...quoteForm.register('recipeId', { required: 'Elegí una receta.' })} />
             <RecipePicker recipes={recipes} value={quoteForm.watch('recipeId')} onChange={(value) => { quoteForm.setValue('recipeId', value, { shouldValidate: true, shouldDirty: true }); clearFeedback(); }} onFavoriteChange={updateFavorite} disabled={busy} loading={loading} error={quoteForm.formState.errors.recipeId?.message} />
             <input type="hidden" {...quoteForm.register('packagingId', { required: 'Elegí una presentación.' })} />
@@ -234,11 +241,12 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
               quoteForm.setValue('packagingId', value, { shouldValidate: true, shouldDirty: true });
               quoteForm.setValue('includedIn', value === includedPackagingValue ? String((sharedBoxes.find((box) => box.free > 0) ?? sharedBoxes[0])?.index ?? '') : '', { shouldDirty: true });
               clearFeedback();
-            }} placeholder="Buscá una bolsa o caja" invalid={Boolean(quoteForm.formState.errors.packagingId)} describedBy="quote-packaging-error" options={packagingOptions} /><FieldError id="quote-packaging-error" message={quoteForm.formState.errors.packagingId?.message} /></label>
+            }} placeholder="Con o sin packaging" invalid={Boolean(quoteForm.formState.errors.packagingId)} describedBy={withoutPackaging ? 'quote-packaging-error no-packaging-help' : 'quote-packaging-error'} options={packagingOptions} /><FieldError id="quote-packaging-error" message={quoteForm.formState.errors.packagingId?.message} /></label>
+            {withoutPackaging && <p id="no-packaging-help" className="section-help profit-field-help">No suma costo de envases ni stickers. Usalo para un tupper prestado o un recipiente del cliente.</p>}
             {includesPackaging && <div className="price-field"><label className="field">Packaging del pedido<NativeSelect {...quoteForm.register('includedIn', { validate: (value) => !includesPackaging || value !== '' || 'Elegí el packaging del pedido.' })} aria-describedby="included-packaging-help included-packaging-error"><option value="">Elegí una caja del pedido</option>{sharedBoxes.map(({ index, item, free }) => <option key={index} value={String(index)}>{item.packagingName} · {item.recipeName} · {free} lugares libres</option>)}</NativeSelect></label><p id="included-packaging-help" className="section-help profit-field-help">Estas cookies van en la caja ya calculada. No se agrega otro envase ni se vuelven a sumar sus stickers.</p><FieldError id="included-packaging-error" message={quoteForm.formState.errors.includedIn?.message} /></div>}
             <label className="field price-field">3. Cantidad de cookies<Input {...quoteForm.register('requestedUnits', { validate: (value) => validateDecimalField(value, 'la cantidad de cookies', true) })} inputMode="numeric" placeholder="Por ejemplo, 6" aria-invalid={Boolean(quoteForm.formState.errors.requestedUnits)} aria-describedby="quote-units-error" /><FieldError id="quote-units-error" message={quoteForm.formState.errors.requestedUnits?.message} /></label>
             <Button type="submit" className="save-button">{busy ? 'Calculando…' : 'Calcular costo de la venta'}</Button>
-            {!loading && (!recipes.length || (!packaging.length && !sharedBoxes.length)) && <p className="pending-cost">Para cotizar necesitás una receta guardada y un envase. Agregá tus envases en «Envases y stickers».</p>}
+            {!loading && !recipes.length && <p className="pending-cost">Para calcular una venta necesitás una receta guardada.</p>}
           </fieldset></form>
           <section className="result-card" aria-live="polite"><p className="eyebrow">COSTO DE ESTA VENTA</p>{result ? <><h2 className="result-amount">{pesos.format(result.cost.quotedCost)}</h2><p className="result-description">{result.cost.requestedUnits} cookies de {result.recipeName} · {result.packagingName}</p>
             {result.packagingIncludedIn !== undefined && <p className="section-help">Incluido en el packaging de {pendingOrder?.items[result.packagingIncludedIn]?.recipeName}. El envase y los stickers ya están contabilizados en ese ítem.</p>}
@@ -248,7 +256,7 @@ export default function PackagingCalculator({ onRecordSale, pendingOrder, onRetu
           </> : <><h2 className="result-placeholder">De tu receta a la venta.</h2><p className="result-description">Completá receta, presentación y cantidad para pasar al precio y la ganancia.</p></>}</section>
         </div>
         {result && <SalePriceCalculator cost={result.cost} onRecordSale={recordQuote} addingToOrder={Boolean(pendingOrder)} />}
-        <section className="scope-note"><h2>El packaging de cada venta</h2><p>Una bolsa y sus stickers por cookie individual. Una caja y sus stickers para cualquier cantidad que no supere su capacidad. Al agregar sabores a un pedido, podés incluirlos en una caja ya calculada: se comprueba la capacidad total y el packaging se cuenta una sola vez.</p></section>
+        <section className="scope-note"><h2>El packaging de cada venta</h2><p>Una bolsa y sus stickers por cookie individual. Una caja y sus stickers para cualquier cantidad que no supere su capacidad. Con «Sin packaging / recipiente prestado», el costo de envases y stickers es $0. Al agregar sabores a un pedido, podés incluirlos en una caja ya calculada: se comprueba la capacidad total y el packaging se cuenta una sola vez.</p></section>
       </TabsContent>
       <TabsContent value="catalog" keepMounted>
         <CatalogPicker title="Envases" label="Buscar un envase" createLabel="Nuevo envase" id="saved-packaging" value={selectedPackagingId}

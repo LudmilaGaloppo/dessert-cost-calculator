@@ -220,11 +220,16 @@ function calculateSaleProductsCost(recipe: RecipeInput, production: ProductionCo
   return { requestedUnits, unitProductionCost, productsCost, laborCost };
 }
 
-/** El envase y los stickers ya están contabilizados en otra línea del pedido. */
-export function calculateSaleCostInSharedPackaging(recipe: RecipeInput, production: ProductionCost, requestedUnits: number): SaleQuoteCost {
+/** Cotiza solo la producción, por ejemplo para un recipiente prestado o del cliente. */
+export function calculateSaleCostWithoutPackaging(recipe: RecipeInput, production: ProductionCost, requestedUnits: number): SaleQuoteCost {
   const products = calculateSaleProductsCost(recipe, production, requestedUnits);
   const missingInputs = [...production.missingInputs];
   return { ...products, packageCount: 0, unitPackagingCost: 0, containersCost: 0, stickerCount: 0, stickerCost: 0, packagingCost: 0, quotedCost: products.productsCost, isPartial: missingInputs.length > 0, missingInputs };
+}
+
+/** El envase y los stickers ya están contabilizados en otra línea del pedido. */
+export function calculateSaleCostInSharedPackaging(recipe: RecipeInput, production: ProductionCost, requestedUnits: number): SaleQuoteCost {
+  return calculateSaleCostWithoutPackaging(recipe, production, requestedUnits);
 }
 
 /** Distribuye el costo de la tanda y suma el envase requerido por la presentación elegida. */

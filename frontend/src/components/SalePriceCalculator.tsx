@@ -65,7 +65,7 @@ export default function SalePriceCalculator({ cost, onRecordSale, addingToOrder 
 
   return <section className="catalog-card sale-price-card" aria-labelledby="sale-price-heading">
     <div className="card-heading"><h2 id="sale-price-heading">4. Precio y ganancia</h2></div>
-    <p className="section-help">Importes por toda la cotización ({cost.requestedUnits} cookies), con su packaging. Venta directa, sin comisiones.</p>
+    <p className="section-help">Importes por toda la cotización ({cost.requestedUnits} cookies), según la presentación elegida. Venta directa, sin comisiones.</p>
     {cost.isPartial && <p className="pending-cost" role="status">Falta completar: {cost.missingInputs.join(' y ')}. Los precios y las ganancias son provisorios porque el costo es parcial.</p>}
     <div className="pricing-options"><form onSubmit={suggestedForm.handleSubmit(suggestPrice)} onChange={clearSuggested} noValidate aria-label="Sugerir precio por porcentaje">
       <h3>Buscá un precio sugerido</h3>

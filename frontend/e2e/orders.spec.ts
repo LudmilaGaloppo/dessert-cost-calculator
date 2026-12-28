@@ -4,7 +4,7 @@ import type { SoldOrder, SoldOrderInput } from '@dessert-cost/shared';
 test.use({ timezoneId: 'America/Argentina/Buenos_Aires' });
 const pesos = (value: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(value);
 
-async function setup(page: Page, seed: SoldOrder[] = []) {
+async function setup(page: Page, seed: SoldOrder[] = [], options: { emptyPackaging?: boolean; missingStickers?: boolean } = {}) {
   let orders = structuredClone(seed);
   let sequence = 0;
   let failWrite = false;
@@ -35,13 +35,13 @@ async function setup(page: Page, seed: SoldOrder[] = []) {
       { id: 'cookies', name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120, unit: 'g' }] },
       ...['Triple choco', 'Chips', 'Pistacho'].map((name, index) => ({ id: `flavor-${index}`, name, yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [{ supplyId: 'flour', quantity: 120 * (index + 1), unit: 'g' }] })),
     ] } });
-    if (path === '/api/packaging') return route.fulfill({ json: { packaging: [
+    if (path === '/api/packaging') return route.fulfill({ json: { packaging: options.emptyPackaging ? [] : [
       { id: 'bag', name: 'Bolsa', kind: 'individual', purchaseQuantity: 100, purchasePrice: 1000, capacity: 1, capacityUnit: 'unit', stickersPerPackage: 0 },
       { id: 'box5', name: 'Caja de 5', kind: 'box', purchaseQuantity: 1, purchasePrice: 100, capacity: 5, capacityUnit: 'unit', stickersPerPackage: 1 },
       { id: 'box8', name: 'Caja de 8', kind: 'box', purchaseQuantity: 1, purchasePrice: 200, capacity: 8, capacityUnit: 'unit', stickersPerPackage: 2 },
     ] } });
     if (path === '/api/settings/costs') return route.fulfill({ json: { settings: { hourlyRate, gasDailyAverage: 0, electricityDailyAverage: 0 } } });
-    if (path === '/api/settings/stickers') return route.fulfill({ json: { stickers: { name: 'Logo', purchaseQuantity: 10, purchasePrice: 50 } } });
+    if (path === '/api/settings/stickers') return route.fulfill({ json: { stickers: options.missingStickers ? { name: null, purchaseQuantity: null, purchasePrice: null } : { name: 'Logo', purchaseQuantity: 10, purchasePrice: 50 } } });
     return route.fulfill({ status: 404, json: { message: 'Ruta no simulada.' } });
   });
   await page.goto('/');
@@ -172,6 +172,61 @@ async function quote(page: Page, salePrice?: number, recipeName = 'Cookies', qua
     await page.getByRole('button', { name: 'Calcular ganancia', exact: true }).click();
   }
 }
+
+test('registra una venta sin packaging con catálogo vacío y conserva presentación y costos al editar', async ({ page }, testInfo) => {
+  const api = await setup(page, [], { emptyPackaging: true, missingStickers: true });
+  const presentation = 'Sin packaging / recipiente prestado';
+  await quote(page, 2000, 'Cookies', 6, presentation);
+  await expect(page.locator('#no-packaging-help')).toBeVisible();
+  await expect(page.locator('.result-card .result-amount')).toHaveText(pesos(660));
+  await expect(page.locator('.result-card .result-breakdown')).toContainText('0 envase(s)');
+  await expect(page.locator('.result-card .result-breakdown')).toContainText('0 sticker(s)');
+  await expect(page.getByText('El costo es parcial.', { exact: false })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('venta-sin-packaging.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Registrar venta al precio manual', exact: true }).click();
+  const form = page.getByRole('form', { name: 'Registrar pedido vendido', exact: true });
+  await expect(form.getByLabel('Composición del pedido')).toContainText(presentation);
+  await form.getByLabel('Pedido o cliente', { exact: true }).fill('Venta a un amigo');
+  await form.getByRole('button', { name: 'Guardar pedido vendido', exact: true }).click();
+  await expect.poll(() => api.read()).toHaveLength(1);
+  expect(api.read()[0]).toMatchObject({ name: 'Venta a un amigo', revenue: 2000, expenses: 60, laborCost: 600 });
+  expect(api.read()[0].items).toEqual([{ recipeName: 'Cookies', packagingName: presentation, quantity: 6, expenses: 60, laborCost: 600, evaluatedPrice: 2000 }]);
+  api.rate(9999);
+  await page.reload(); await openProfits(page);
+  const article = page.getByRole('article', { name: 'Venta a un amigo', exact: true });
+  await article.locator('.profit-group-summary').click();
+  await expect(article.getByLabel('Composición del pedido')).toContainText(presentation);
+  await expect(page.getByLabel('Totales del período')).toContainText(pesos(1940));
+  await page.getByRole('button', { name: 'Editar pedido: Venta a un amigo', exact: true }).click();
+  await form.getByLabel('Total cobrado (ARS)', { exact: true }).fill('2500');
+  await form.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+  expect(api.read()[0]).toMatchObject({ revenue: 2500, expenses: 60, laborCost: 600 });
+  expect(api.read()[0].items?.[0].packagingName).toBe(presentation);
+  expect(api.errors).toEqual([]);
+});
+
+test('al alternar packaging recalcula envases y sigue exigiendo costos de producción completos', async ({ page }) => {
+  const api = await setup(page);
+  await quote(page, undefined, 'Cookies', 6, 'Sin packaging / recipiente prestado');
+  await expect(page.locator('.result-card .result-amount')).toHaveText(pesos(660));
+  const packaging = page.locator('#quote-packaging');
+  await packaging.fill('Bolsa'); await packaging.press('ArrowDown'); await packaging.press('Enter');
+  await expect(page.locator('.result-card .result-amount')).toHaveCount(0);
+  await expect(page.locator('#no-packaging-help')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
+  await expect(page.locator('.result-card .result-amount')).toHaveText(pesos(720));
+  await packaging.fill('tupper');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await packaging.press('ArrowDown'); await packaging.press('Enter');
+  await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
+  await expect(page.locator('.result-card .result-amount')).toHaveText(pesos(660));
+  api.rate(null);
+  await page.getByRole('button', { name: 'Calcular costo de la venta', exact: true }).click();
+  await expect(page.locator('.result-card .pending-cost')).toContainText('valor de la hora');
+  await expect(page.getByRole('button', { name: 'Agregar como pedido vendido', exact: true })).toBeDisabled();
+  expect(api.errors).toEqual([]);
+});
 
 test('lleva una cotización completa al registro vendido y conserva los costos ante cambios de tarifa', async ({ page }) => {
   const api = await setup(page);

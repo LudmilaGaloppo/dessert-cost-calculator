@@ -1,10 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertQuantity, calculateIngredientCost, calculateProductionCost, calculateRecipeIngredients, calculateSaleCostInSharedPackaging, calculateSaleQuoteCost } from '../src/domain/costs.js';
+import { convertQuantity, calculateIngredientCost, calculateProductionCost, calculateRecipeIngredients, calculateSaleCostInSharedPackaging, calculateSaleCostWithoutPackaging, calculateSaleQuoteCost } from '../src/domain/costs.js';
 import type { Packaging, RecipeInput, Supply, RecipeIngredient, Unit } from '@dessert-cost/shared';
 
 const flour: Supply = Object.freeze({ id: 'flour', name: 'Harina', purchaseQuantity: 2.5, purchaseUnit: 'kg', purchasePrice: 6000 });
 const ingredient: RecipeIngredient = Object.freeze({ supplyId: 'flour', quantity: 375, unit: 'g' });
+
+test('una venta sin packaging conserva producción y trabajo con cero envases y stickers', () => {
+  const recipe: RecipeInput = { name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [ingredient] };
+  const production = calculateProductionCost(recipe, [flour], { hourlyRate: 1200, gasDailyAverage: null, electricityDailyAverage: null });
+  const result = calculateSaleCostWithoutPackaging(recipe, production, 6);
+  assert.deepEqual(result, { requestedUnits: 6, unitProductionCost: 175, productsCost: 1050, laborCost: 600, packageCount: 0, unitPackagingCost: 0, containersCost: 0, stickerCount: 0, stickerCost: 0, packagingCost: 0, quotedCost: 1050, isPartial: false, missingInputs: [] });
+  assert.equal(calculateSaleCostWithoutPackaging(recipe, production, 60).quotedCost, 10500);
+  for (const quantity of [0, -1, 1.5, NaN, Infinity]) assert.throws(() => calculateSaleCostWithoutPackaging(recipe, production, quantity));
+  assert.throws(() => calculateSaleCostWithoutPackaging({ ...recipe, yieldUnit: 'g' }, production, 6), /rendimiento expresado en unidades/);
+});
+
+test('sin packaging sigue siendo parcial si falta valorar la producción y no altera sus pendientes', () => {
+  const recipe: RecipeInput = { name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 1, gasOvenMinutes: 0, electricMixerMinutes: 0, ingredients: [ingredient] };
+  const production = calculateProductionCost(recipe, [flour], { hourlyRate: null, gasDailyAverage: null, electricityDailyAverage: null });
+  const result = calculateSaleCostWithoutPackaging(recipe, production, 6);
+  assert.equal(result.isPartial, true);
+  assert.equal(result.laborCost, null);
+  assert.equal(result.packagingCost, 0);
+  assert.equal(result.stickerCost, 0);
+  assert.deepEqual(result.missingInputs, ['valor de la hora']);
+  result.missingInputs.push('prueba');
+  assert.deepEqual(production.missingInputs, ['valor de la hora']);
+});
 
 test('convierte masa y volumen en ambos sentidos, y conserva unidades', () => {
   assert.equal(convertQuantity(2.5, 'kg', 'g'), 2500);
