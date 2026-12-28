@@ -5,6 +5,7 @@ La sección Recetas permite crear, consultar, editar y eliminar recetas con sus 
 ## Datos persistidos
 
 - Nombre.
+- Color opcional (`color`): hexadecimal de seis dígitos, por ejemplo `#398154`.
 - Rendimiento de la tanda: `yieldQuantity` y `yieldUnit`.
 - Horas de trabajo: `workingHours`.
 - Minutos de horno a gas: `gasOvenMinutes`.
@@ -26,6 +27,14 @@ El buscador está arriba del editor. **Nueva receta** prepara otro registro; al 
 **Editar** habilita los campos y las acciones **Guardar cambios**, **Cancelar** y **Eliminar receta**. Cancelar restaura los valores guardados; una actualización conserva el mismo identificador. Las acciones que descartan modificaciones requieren confirmación.
 
 **Calcular costo de la tanda** está disponible en lectura y edición. El cálculo consulta los insumos vigentes y utiliza la configuración de costos cargada en la pantalla. Calcular no guarda modificaciones de la receta.
+
+## Identificación por color
+
+Al crear o editar una receta, **Color de la receta** ofrece ocho colores y **Sin color**, con una vista previa. Después de guardar, el color aparece en su ficha, en el catálogo de recetas, en el selector de preparaciones y en **Packaging → Calcular una venta → Receta**.
+
+Los selectores se abren con el botón de flecha. Las opciones muestran el nombre, una marca y una franja de color sobre un fondo suave. La receta elegida conserva su marca en el campo. Se puede buscar por nombre o por el nombre del color, además de usar flechas, Enter y Escape.
+
+Las recetas anteriores siguen disponibles sin color y no requieren migración. **Sin color** envía `null` para quitarlo; la API omite el campo en las respuestas sin color. El contrato PUT de receta completa también lo quita si se omite. El color no interviene en los cálculos de costos.
 
 ## Validación de referencias
 
