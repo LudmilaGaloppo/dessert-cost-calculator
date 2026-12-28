@@ -48,6 +48,8 @@ export interface RecipeInput {
 // Receta persistida; sus costos se calculan con el catálogo vigente.
 export interface Recipe extends RecipeInput {
   id: string;
+  // Las recetas anteriores se consideran no favoritas cuando el campo no existe.
+  isFavorite?: boolean;
 }
 
 export interface IngredientCost extends RecipeIngredient {

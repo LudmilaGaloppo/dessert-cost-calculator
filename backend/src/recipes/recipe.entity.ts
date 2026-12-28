@@ -35,6 +35,8 @@ export class Recipe implements RecipeInput {
   name!: string;
   @Prop({ type: String, match: /^#[0-9a-f]{6}$/i })
   color?: string | null;
+  @Prop({ type: Boolean, default: false })
+  isFavorite!: boolean;
   @Prop({ type: Number, required: true, validate: (value: number) => Number.isFinite(value) && value > 0 })
   yieldQuantity!: number;
   @Prop({ type: String, required: true, enum: UNITS })

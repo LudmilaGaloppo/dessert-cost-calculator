@@ -39,6 +39,16 @@ test('Nest lee documentos anteriores sin migrar colecciones, identificadores ni 
   assert.equal(recipes[0].workingHours, null);
   assert.equal(recipes[0].gasOvenMinutes, null);
   assert.equal(recipes[0].electricMixerMinutes, null);
+  assert.equal(recipes[0].isFavorite, undefined);
+  const favoriteUrl = `${base}/recipes/${recipeId}/favorite`;
+  const headers = { 'Content-Type': 'application/json' };
+  assert.equal((await fetch(favoriteUrl, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: true }) })).status, 200);
+  assert.equal((await connection.collection('recipes').findOne({ _id: recipeId }))?.isFavorite, true);
+  assert.equal(((await (await fetch(`${base}/recipes`)).json()) as { recipes: Recipe[] }).recipes[0].isFavorite, true);
+  assert.equal((await fetch(`${base}/recipes/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipes[0], name: 'Receta editada' }) })).status, 200);
+  assert.equal((await connection.collection('recipes').findOne({ _id: recipeId }))?.isFavorite, true);
+  assert.equal((await fetch(favoriteUrl, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: false }) })).status, 200);
+  assert.equal((await connection.collection('recipes').findOne({ _id: recipeId }))?.isFavorite, false);
   assert.deepEqual(await (await fetch(`${base}/settings/costs`)).json(), { settings: { hourlyRate: 0, gasDailyAverage: null, electricityDailyAverage: null } });
   assert.equal((await (await fetch(`${base}/packaging`)).json() as { packaging: unknown[] }).packaging.length, 1);
   assert.deepEqual(await (await fetch(`${base}/settings/stickers`)).json(), { stickers: { name: 'Logo existente', purchaseQuantity: 80, purchasePrice: 28000 } });

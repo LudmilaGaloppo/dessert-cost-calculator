@@ -3,13 +3,44 @@ import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import { createHttpTestApp } from './helpers/create-test-app.js';
 import { createMemoryModel } from './helpers/memory-model.js';
-import type { Packaging, PackagingInput, RecipeInput, SupplyInput } from '@dessert-cost/shared';
+import type { Packaging, PackagingInput, Recipe, RecipeInput, SupplyInput } from '@dessert-cost/shared';
 import type { CostSettings } from '../src/settings/cost-settings.entity.js';
 import type { StickerSettings } from '../src/stickers/sticker-settings.entity.js';
 
 const id = '507f1f77bcf86cd799439011';
 const recipeId = '507f1f77bcf86cd799439012';
 const input = { name: 'Harina', purchaseQuantity: 2.5, purchaseUnit: 'kg', purchasePrice: 6000 };
+
+test('las favoritas se guardan independientemente y editar una receta conserva su preferencia', async (context) => {
+  const supplyModel = createMemoryModel<SupplyInput>(id);
+  const recipeModel = createMemoryModel<RecipeInput & Pick<Recipe, 'isFavorite'>>(recipeId);
+  await supplyModel.create(input as SupplyInput);
+  const recipe: RecipeInput = { name: 'Cookies', color: '#398154', yieldQuantity: 12, yieldUnit: 'unit', workingHours: null, gasOvenMinutes: null, electricMixerMinutes: null, ingredients: [{ supplyId: id, quantity: 100, unit: 'g' }] };
+  await recipeModel.create(recipe);
+  const app = await createHttpTestApp({ Supply: supplyModel, Recipe: recipeModel, Packaging: createMemoryModel<PackagingInput>(id), CostSettings: createMemoryModel<CostSettings>(id), StickerSettings: createMemoryModel<StickerSettings>(id) });
+  context.after(() => app.close());
+  const address = (app.getHttpServer() as Server).address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}/api/recipes`;
+  const headers = { 'Content-Type': 'application/json' };
+  for (const isFavorite of [undefined, null, 1, 'true', 'false']) {
+    assert.equal((await fetch(`${url}/${recipeId}/favorite`, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite }) })).status, 400);
+  }
+  assert.equal((await fetch(`${url}/invalid/favorite`, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: true }) })).status, 400);
+  assert.equal((await fetch(`${url}/507f1f77bcf86cd799439099/favorite`, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: true }) })).status, 404);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch(`${url}/${recipeId}/favorite`, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: true, name: 'No reemplazar', ingredients: [] }) });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { recipe: { ...recipe, id: recipeId, isFavorite: true } });
+  }
+  const update = await fetch(`${url}/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipe, name: 'Cookies editadas' }) });
+  assert.equal(update.status, 200);
+  assert.deepEqual(await (await fetch(url)).json(), { recipes: [{ ...recipe, name: 'Cookies editadas', id: recipeId, isFavorite: true }] });
+  const removed = await fetch(`${url}/${recipeId}/favorite`, { method: 'PATCH', headers, body: JSON.stringify({ isFavorite: false }) });
+  assert.equal(removed.status, 200);
+  assert.equal(((await removed.json()) as { recipe: Recipe }).recipe.isFavorite, undefined);
+  assert.equal(recipeModel.documents[0].isFavorite, false);
+});
 
 test('Nest conserva el contrato HTTP, valida DTOs y aplica las reglas de sus servicios', async (context) => {
   const supplyModel = createMemoryModel<SupplyInput>(id);

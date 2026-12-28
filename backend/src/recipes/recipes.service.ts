@@ -11,6 +11,7 @@ import type { UpdateRecipeDto } from './dto/update-recipe.dto.js';
 /** Traduce la receta persistida al contrato público y conserva los tiempos pendientes. */
 function toRecipe(document: Recipe & { _id: { toString(): string } }): RecipeData {
   return { id: document._id.toString(), name: document.name, ...(document.color ? { color: document.color } : {}), yieldQuantity: document.yieldQuantity, yieldUnit: document.yieldUnit,
+    ...(document.isFavorite ? { isFavorite: true } : {}),
     workingHours: document.workingHours ?? null, gasOvenMinutes: document.gasOvenMinutes ?? null, electricMixerMinutes: document.electricMixerMinutes ?? null,
     ingredients: document.ingredients.map(({ supplyId, quantity, unit }) => ({ supplyId, quantity, unit })),
     ...(document.subrecipes?.length ? { subrecipes: document.subrecipes.map(({ recipeId, quantity, unit }) => ({ recipeId, quantity, unit })) } : {}) };
@@ -65,6 +66,13 @@ export class RecipesService {
   async update(id: string, input: UpdateRecipeDto): Promise<RecipeData> {
     await this.validateReferences(input, id);
     const document = await this.recipes.findByIdAndUpdate(id, { $set: { ...input, color: input.color ?? null, subrecipes: input.subrecipes ?? [] } }, { returnDocument: 'after', runValidators: true }).lean().exec();
+    if (!document) throw new NotFoundException('La receta no existe.');
+    return toRecipe(document);
+  }
+
+  /** Actualiza solo la preferencia, sin reescribir los datos de elaboración. */
+  async setFavorite(id: string, isFavorite: boolean): Promise<RecipeData> {
+    const document = await this.recipes.findByIdAndUpdate(id, { $set: { isFavorite } }, { returnDocument: 'after', runValidators: true }).lean().exec();
     if (!document) throw new NotFoundException('La receta no existe.');
     return toRecipe(document);
   }
