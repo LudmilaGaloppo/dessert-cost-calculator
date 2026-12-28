@@ -39,7 +39,7 @@ Las recetas anteriores siguen disponibles sin color y no requieren migración. *
 
 ## Recetas favoritas
 
-En **Packaging → Calcular una venta**, la estrella de cada tarjeta guarda o quita la receta de favoritas. Se muestran primero, con orden alfabético dentro de cada grupo. El filtro **Favoritas** permite ver solamente las marcadas.
+En **Packaging → Calcular una venta**, la estrella de una tarjeta o del resumen de la receta elegida guarda o quita la receta de favoritas. El buscador incluye todo el catálogo y muestra las favoritas primero, con orden alfabético dentro de cada grupo. **Favoritas a mano** muestra hasta cuatro accesos rápidos y no expande todo el catálogo en tarjetas.
 
 La preferencia se guarda en MongoDB mediante `PATCH /api/recipes/:id/favorite`, con el cuerpo `{ "isFavorite": true }` o `{ "isFavorite": false }`. Esta operación actualiza solo ese campo; no reemplaza el color, los ingredientes ni los tiempos. Editar los demás datos de la receta conserva su preferencia.
 

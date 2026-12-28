@@ -65,9 +65,11 @@ La caja debe admitir al menos cinco unidades. Los valores ilustran el cálculo y
 
 Los paneles conservan sus formularios al alternarlos. Consultar un envase no borra la simulación; guardar cambios que afectan sus costos retira el resultado para recalcularlo.
 
-Las tarjetas muestran color, nombre completo, rendimiento y una marca de selección. La estrella guarda una receta como favorita sin seleccionarla ni modificar un cálculo ya realizado. Las favoritas aparecen primero y pueden filtrarse con **Favoritas**. Se guardan en MongoDB y se conservan al recargar.
+La búsqueda aparece primero y permite encontrar recetas por nombre o color en todo el catálogo. Las opciones muestran su color y una estrella si son favoritas; estas se presentan primero.
 
-El catálogo muestra hasta seis tarjetas inicialmente; **Ver todas las recetas** amplía la lista. La búsqueda sigue incluyendo todo el catálogo y, al elegir una receta que estaba oculta, su tarjeta queda visible. Los botones admiten Tab, Enter y Espacio, y la búsqueda conserva flechas, Enter y Escape.
+**Favoritas a mano** muestra como máximo cuatro tarjetas con color, nombre completo, rendimiento y marca de selección. No existe una expansión a la grilla completa: incluso con 80 recetas favoritas, la pantalla conserva cuatro accesos rápidos y el buscador presenta una lista desplazable. Sin favoritas, se invita a buscar una receta y marcar su estrella.
+
+La receta elegida mantiene un resumen compacto con su nombre, color, rendimiento y estrella, aunque no esté entre los cuatro accesos rápidos. La estrella se guarda en MongoDB sin modificar la cotización. Los botones admiten Tab, Enter y Espacio, y la búsqueda conserva flechas, Enter y Escape.
 
 La interfaz reutiliza los componentes shadcn/ui existentes sobre Base UI, con Tailwind CSS e iconos de Lucide. No necesita dependencias adicionales.
 

@@ -7,7 +7,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 - **Catálogo de insumos:** registro de compras, precios, cantidades y unidades, con conversión entre gramos y kilogramos, o mililitros y litros.
 - **Gestión de recetas:** ingredientes, rendimiento por tanda y desglose de costos calculado con los precios vigentes del catálogo.
 - **Colores de recetas:** paleta con vista previa al crear o editar. El color identifica cada receta en los buscadores y al armar una venta; permite buscar por nombre o color y abrir la lista con un clic.
-- **Tarjetas y favoritas:** selección de recetas con un toque al armar una venta, favoritas primero y filtro por estrella. Las preferencias se guardan en MongoDB y se conservan al recargar o cambiar de dispositivo.
+- **Búsqueda y favoritas:** buscador por nombre o color en todo el catálogo al armar una venta, con acceso rápido a un máximo de cuatro tarjetas favoritas. La receta elegida conserva su resumen visible. Las preferencias se guardan en MongoDB y se conservan al recargar o cambiar de dispositivo.
 - **Preparaciones reutilizables:** una receta puede usar cantidades de otras recetas, como pasta de pistacho en cookies. Se prorratean ingredientes, trabajo y energía según el rendimiento final, sin duplicar costos.
 - **Calendario y notas:** agenda mensual con notas por día o sin fecha, colores, notas fijadas y edición con protección de cambios pendientes. Las notas se guardan en MongoDB.
 - **Trabajo y energía:** tarifa por hora, tiempo de elaboración y estimación de gas y electricidad según el uso de cada receta.
