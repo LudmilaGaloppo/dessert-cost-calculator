@@ -48,13 +48,19 @@ La caja debe admitir al menos cinco unidades. Los valores ilustran el cálculo y
 
 ## Recorrido en pantalla
 
-1. Elegir una receta guardada.
+1. Tocar la tarjeta de una receta guardada o usar la búsqueda por nombre o color.
 2. Seleccionar un envase.
 3. Indicar la cantidad de unidades.
 4. Calcular el costo de la venta.
 5. Evaluar un precio en [precio y ganancia](12-precio-de-venta.md).
 
 Los paneles conservan sus formularios al alternarlos. Consultar un envase no borra la simulación; guardar cambios que afectan sus costos retira el resultado para recalcularlo.
+
+Las tarjetas muestran color, nombre completo, rendimiento y una marca de selección. La estrella guarda una receta como favorita sin seleccionarla ni modificar un cálculo ya realizado. Las favoritas aparecen primero y pueden filtrarse con **Favoritas**. Se guardan en MongoDB y se conservan al recargar.
+
+El catálogo muestra hasta seis tarjetas inicialmente; **Ver todas las recetas** amplía la lista. La búsqueda sigue incluyendo todo el catálogo y, al elegir una receta que estaba oculta, su tarjeta queda visible. Los botones admiten Tab, Enter y Espacio, y la búsqueda conserva flechas, Enter y Escape.
+
+La interfaz reutiliza los componentes shadcn/ui existentes sobre Base UI, con Tailwind CSS e iconos de Lucide. No necesita dependencias adicionales.
 
 Si faltan datos relevantes de producción o stickers, el costo se identifica como parcial y los precios derivados como provisorios.
 

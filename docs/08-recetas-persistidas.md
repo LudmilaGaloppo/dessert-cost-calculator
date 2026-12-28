@@ -6,6 +6,7 @@ La sección Recetas permite crear, consultar, editar y eliminar recetas con sus 
 
 - Nombre.
 - Color opcional (`color`): hexadecimal de seis dígitos, por ejemplo `#398154`.
+- Preferencia de favorita (`isFavorite`), independiente de los datos editables de elaboración.
 - Rendimiento de la tanda: `yieldQuantity` y `yieldUnit`.
 - Horas de trabajo: `workingHours`.
 - Minutos de horno a gas: `gasOvenMinutes`.
@@ -36,6 +37,14 @@ Los selectores se abren con el botón de flecha. Las opciones muestran el nombre
 
 Las recetas anteriores siguen disponibles sin color y no requieren migración. **Sin color** envía `null` para quitarlo; la API omite el campo en las respuestas sin color. El contrato PUT de receta completa también lo quita si se omite. El color no interviene en los cálculos de costos.
 
+## Recetas favoritas
+
+En **Packaging → Calcular una venta**, la estrella de cada tarjeta guarda o quita la receta de favoritas. Se muestran primero, con orden alfabético dentro de cada grupo. El filtro **Favoritas** permite ver solamente las marcadas.
+
+La preferencia se guarda en MongoDB mediante `PATCH /api/recipes/:id/favorite`, con el cuerpo `{ "isFavorite": true }` o `{ "isFavorite": false }`. Esta operación actualiza solo ese campo; no reemplaza el color, los ingredientes ni los tiempos. Editar los demás datos de la receta conserva su preferencia.
+
+Las recetas anteriores se consideran no favoritas. Las respuestas incluyen `isFavorite: true` para las favoritas; ausencia del campo equivale a `false`. No requiere migración y no afecta los cálculos. Un fallo de guardado conserva la selección actual y permite reintentar.
+
 ## Validación de referencias
 
 Los DTOs comprueban campos, cantidades, unidades e ingredientes anidados. `RecipesService` consulta `SuppliesService` para verificar que cada insumo exista y que la unidad de uso sea compatible con la compra.
@@ -49,6 +58,7 @@ El nombre y el precio del insumo se recuperan del catálogo al calcular. Una mod
 | `GET /api/recipes` | Listar recetas |
 | `POST /api/recipes` | Crear una receta |
 | `PUT /api/recipes/:id` | Actualizar la receta completa |
+| `PATCH /api/recipes/:id/favorite` | Marcar o quitar de favoritas |
 | `DELETE /api/recipes/:id` | Eliminar una receta |
 
 Crear devuelve HTTP 201; eliminar, HTTP 204. Un ID inválido devuelve 400 y una receta inexistente devuelve 404.
