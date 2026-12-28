@@ -33,6 +33,8 @@ function isNullableTime(value: number | null): boolean { return value === null |
 export class Recipe implements RecipeInput {
   @Prop({ type: String, required: true, trim: true, maxlength: 120 })
   name!: string;
+  @Prop({ type: String, match: /^#[0-9a-f]{6}$/i })
+  color?: string | null;
   @Prop({ type: Number, required: true, validate: (value: number) => Number.isFinite(value) && value > 0 })
   yieldQuantity!: number;
   @Prop({ type: String, required: true, enum: UNITS })

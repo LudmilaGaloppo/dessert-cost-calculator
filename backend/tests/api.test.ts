@@ -36,12 +36,22 @@ test('Nest conserva el contrato HTTP, valida DTOs y aplica las reglas de sus ser
   const partialUpdate = await fetch(`${url}/${id}`, { method: 'PUT', headers, body: JSON.stringify({ purchasePrice: 8000 }) });
   assert.equal(partialUpdate.status, 400);
   assert.match(((await partialUpdate.json()) as { message: string }).message, /nombre|cantidad|unidad/i);
-  const recipeInput = { name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 90, electricMixerMinutes: 5, ingredients: [{ supplyId: id, quantity: 375, unit: 'g' }] };
+  const recipeInput = { name: 'Cookies', color: '#be426c', yieldQuantity: 12, yieldUnit: 'unit', workingHours: 3, gasOvenMinutes: 90, electricMixerMinutes: 5, ingredients: [{ supplyId: id, quantity: 375, unit: 'g' }] };
   const recipesUrl = `http://127.0.0.1:${address.port}/api/recipes`;
   const recipeCreated = await fetch(recipesUrl, { method: 'POST', headers, body: JSON.stringify(recipeInput) });
   assert.equal(recipeCreated.status, 201);
   assert.deepEqual(await recipeCreated.json(), { recipe: { ...recipeInput, id: recipeId } });
   assert.deepEqual(await (await fetch(recipesUrl)).json(), { recipes: [{ ...recipeInput, id: recipeId }] });
+  for (const color of ['red', '#fff', '#gggggg', 123, {}, 'url(example)']) {
+    assert.equal((await fetch(recipesUrl, { method: 'POST', headers, body: JSON.stringify({ ...recipeInput, color }) })).status, 400);
+    assert.equal((await fetch(`${recipesUrl}/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipeInput, color }) })).status, 400);
+  }
+  const recolored = await fetch(`${recipesUrl}/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipeInput, color: '#398154' }) });
+  assert.equal(recolored.status, 200);
+  assert.deepEqual(await (await fetch(recipesUrl)).json(), { recipes: [{ ...recipeInput, color: '#398154', id: recipeId }] });
+  const cleared = await fetch(`${recipesUrl}/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ ...recipeInput, color: null }) });
+  assert.equal(cleared.status, 200);
+  assert.equal(((await cleared.json()) as { recipe: RecipeInput }).recipe.color, undefined);
   assert.equal((await fetch(recipesUrl, { method: 'POST', headers, body: JSON.stringify({ ...recipeInput, ingredients: [{ ...recipeInput.ingredients[0], supplyId: '507f1f77bcf86cd799439099' }] }) })).status, 400);
   const pendingRecipe = await fetch(`${recipesUrl}/${recipeId}`, { method: 'PUT', headers, body: JSON.stringify({ name: 'Cookies', yieldQuantity: 12, yieldUnit: 'unit', ingredients: [{ ...recipeInput.ingredients[0], ignored: 'extra' }] }) });
   assert.equal(pendingRecipe.status, 200);

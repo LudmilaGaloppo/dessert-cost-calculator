@@ -34,6 +34,8 @@ export interface RecipeComponent {
 // Datos editables: el rendimiento describe lo que produce una tanda.
 export interface RecipeInput {
   name: string;
+  // Identificación visual opcional; las recetas anteriores pueden no tener color.
+  color?: string | null;
   yieldQuantity: number;
   yieldUnit: Unit;
   workingHours: number | null;

@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsMongoId, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Matches, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import type { RecipeInput, RecipeIngredient, RecipeComponent, Unit } from '@dessert-cost/shared';
 import { trimText } from '../../common/validation.js';
 import { UNITS } from '../../common/units.js';
@@ -32,6 +32,9 @@ export class CreateRecipeDto implements RecipeInput {
   @Transform(trimText)
   @IsString() @IsNotEmpty() @MaxLength(120)
   name!: string;
+
+  @IsOptional() @Matches(/^#[0-9a-f]{6}$/i, { message: 'Elegí un color válido para la receta.' })
+  color?: string | null;
 
   @IsNumber({ allowNaN: false, allowInfinity: false }) @IsPositive()
   yieldQuantity!: number;
