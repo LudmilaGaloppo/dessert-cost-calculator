@@ -16,10 +16,19 @@ La compra de stickers se administra por separado para reutilizarla en todos los 
 |---|---|---|
 | Individual | Uno por unidad vendida | Exactamente una unidad por envase |
 | Caja | Una caja por cotización | La cantidad no puede superar su capacidad |
+| Sin packaging / recipiente prestado | Ninguno; tampoco agrega stickers | No utiliza la capacidad de una caja del catálogo |
 
 La cantidad de stickers se calcula como envases necesarios × stickers por envase. Puede ser cero.
 
 La cotización actual requiere un rendimiento de receta expresado en `unit` y una cantidad entera positiva. No distribuye automáticamente una venta entre varias cajas cuando se supera la capacidad.
+
+### Venta sin packaging
+
+En **Calcular una venta → Presentación**, **Sin packaging / recipiente prestado** está disponible incluso si el catálogo de envases está vacío. También se encuentra al buscar «tupper» o «sin envase». Permite entregar en un recipiente prestado o del cliente sin crear un envase ficticio en el catálogo.
+
+Esta presentación conserva el costo proporcional de los productos, energía y trabajo, con cero envases y stickers y costo de packaging $0. No necesita configurar stickers. Si falta valorar la producción o el trabajo, la cotización sigue siendo parcial y no se habilita su registro como venta completa.
+
+La presentación queda guardada en el detalle del pedido como `packagingName`, junto con los costos históricos. Puede combinarse con otras presentaciones en un pedido y se conserva al consultar o editar la venta. No utiliza `packagingCapacity` ni `packagingIncludedIn` y no ocupa lugar en una caja compartida.
 
 ## Fórmulas
 

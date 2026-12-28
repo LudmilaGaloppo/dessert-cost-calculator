@@ -12,6 +12,7 @@ Aplicación web para calcular costos de pastelería y evaluar precios de venta. 
 - **Calendario y notas:** agenda mensual con notas por día o sin fecha, colores, notas fijadas y edición con protección de cambios pendientes. Las notas se guardan en MongoDB.
 - **Trabajo y energía:** tarifa por hora, tiempo de elaboración y estimación de gas y electricidad según el uso de cada receta.
 - **Packaging:** catálogo de bolsas y cajas, capacidad por envase y costo de stickers, aplicados a la cantidad elegida para la venta.
+- **Ventas sin packaging:** presentación para un tupper prestado o recipiente del cliente, sin costo de envases ni stickers. Conserva producción, trabajo y el detalle en el historial.
 - **Simulación de precios:** sugerencias por recargo sobre costo o margen sobre venta, y evaluación de un precio manual.
 - **Ganancia desglosada:** diferencia entre la ganancia total para quien elabora, la remuneración por su trabajo y el excedente posterior.
 - **Pedidos vendidos y ganancias:** registro desde el costo de una venta calculada, con gastos y remuneración automáticos. Permite sumar varios sabores y cantidades a un único pedido, con su desglose histórico. Se confirma el pedido, la fecha y el cobro total; incluye edición y eliminación, filtros de fechas y resúmenes por pedido, día, semana y mes.
